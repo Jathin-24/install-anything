@@ -1,0 +1,10 @@
+# build output
+/bin/
+/dist/
+*.exe
+*.test
+*.out
+# editor / OS
+.idea/
+.vscode/
+.DS_Store
