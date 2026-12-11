@@ -1,0 +1,75 @@
+{
+  "schema": 1,
+  "name": "git",
+  "description": "Distributed version control system",
+  "homepage": "https://git-scm.com",
+  "tags": [
+    "vcs",
+    "essential"
+  ],
+  "detect": [
+    {
+      "command": [
+        "git",
+        "--version"
+      ],
+      "version_regex": "git version (\\d+(?:\\.\\d+)+)"
+    }
+  ],
+  "methods": [
+    {
+      "manager": "apt",
+      "packages": [
+        "git"
+      ]
+    },
+    {
+      "manager": "dnf",
+      "packages": [
+        "git"
+      ]
+    },
+    {
+      "manager": "pacman",
+      "packages": [
+        "git"
+      ]
+    },
+    {
+      "manager": "zypper",
+      "packages": [
+        "git"
+      ]
+    },
+    {
+      "manager": "apk",
+      "packages": [
+        "git"
+      ]
+    },
+    {
+      "manager": "brew",
+      "packages": [
+        "git"
+      ]
+    },
+    {
+      "manager": "winget",
+      "packages": [
+        "Git.Git"
+      ]
+    },
+    {
+      "manager": "choco",
+      "packages": [
+        "git"
+      ]
+    },
+    {
+      "manager": "scoop",
+      "packages": [
+        "git"
+      ]
+    }
+  ]
+}

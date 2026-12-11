@@ -1,0 +1,81 @@
+{
+  "schema": 1,
+  "name": "docker",
+  "description": "Docker container engine / Docker Desktop",
+  "homepage": "https://www.docker.com",
+  "tags": [
+    "containers",
+    "devops"
+  ],
+  "detect": [
+    {
+      "command": [
+        "docker",
+        "--version"
+      ],
+      "version_regex": "Docker version (\\d+(?:\\.\\d+)+)"
+    }
+  ],
+  "methods": [
+    {
+      "manager": "apt",
+      "packages": [
+        "docker.io"
+      ],
+      "notes": "After installing on Linux, run 'sudo usermod -aG docker $USER' and log in again to use docker without sudo. On WSL, Docker Desktop with WSL integration is the usual alternative."
+    },
+    {
+      "manager": "dnf",
+      "packages": [
+        "moby-engine"
+      ],
+      "notes": "After installing, start it with 'sudo systemctl enable --now docker'."
+    },
+    {
+      "manager": "pacman",
+      "packages": [
+        "docker"
+      ],
+      "notes": "After installing, start it with 'sudo systemctl enable --now docker'."
+    },
+    {
+      "manager": "zypper",
+      "packages": [
+        "docker"
+      ],
+      "notes": "After installing, start it with 'sudo systemctl enable --now docker'."
+    },
+    {
+      "manager": "apk",
+      "packages": [
+        "docker"
+      ],
+      "notes": "After installing, start it with 'sudo rc-service docker start'."
+    },
+    {
+      "manager": "brew",
+      "packages": [
+        "docker-desktop"
+      ],
+      "cask": true,
+      "os": [
+        "darwin"
+      ],
+      "notes": "Open Docker Desktop once to finish setup."
+    },
+    {
+      "manager": "winget",
+      "packages": [
+        "Docker.DockerDesktop"
+      ],
+      "notes": "A restart and WSL 2 may be required."
+    },
+    {
+      "manager": "choco",
+      "packages": [
+        "docker-desktop"
+      ],
+      "notes": "A restart and WSL 2 may be required."
+    }
+  ]
+}

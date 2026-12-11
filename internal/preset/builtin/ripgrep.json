@@ -1,0 +1,75 @@
+{
+  "schema": 1,
+  "name": "ripgrep",
+  "description": "Fast recursive text search (rg)",
+  "homepage": "https://github.com/BurntSushi/ripgrep",
+  "tags": [
+    "search",
+    "cli"
+  ],
+  "detect": [
+    {
+      "command": [
+        "rg",
+        "--version"
+      ],
+      "version_regex": "ripgrep (\\d+(?:\\.\\d+)+)"
+    }
+  ],
+  "methods": [
+    {
+      "manager": "apt",
+      "packages": [
+        "ripgrep"
+      ]
+    },
+    {
+      "manager": "dnf",
+      "packages": [
+        "ripgrep"
+      ]
+    },
+    {
+      "manager": "pacman",
+      "packages": [
+        "ripgrep"
+      ]
+    },
+    {
+      "manager": "zypper",
+      "packages": [
+        "ripgrep"
+      ]
+    },
+    {
+      "manager": "apk",
+      "packages": [
+        "ripgrep"
+      ]
+    },
+    {
+      "manager": "brew",
+      "packages": [
+        "ripgrep"
+      ]
+    },
+    {
+      "manager": "winget",
+      "packages": [
+        "BurntSushi.ripgrep.MSVC"
+      ]
+    },
+    {
+      "manager": "choco",
+      "packages": [
+        "ripgrep"
+      ]
+    },
+    {
+      "manager": "scoop",
+      "packages": [
+        "ripgrep"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,84 @@
+{
+  "schema": 1,
+  "name": "node",
+  "description": "Node.js JavaScript runtime with npm",
+  "homepage": "https://nodejs.org",
+  "tags": [
+    "language",
+    "javascript"
+  ],
+  "detect": [
+    {
+      "command": [
+        "node",
+        "--version"
+      ],
+      "version_regex": "v(\\d+(?:\\.\\d+)+)"
+    }
+  ],
+  "methods": [
+    {
+      "manager": "apt",
+      "packages": [
+        "nodejs",
+        "npm"
+      ],
+      "notes": "Distribution packages can lag behind the current Node.js LTS release."
+    },
+    {
+      "manager": "dnf",
+      "packages": [
+        "nodejs",
+        "npm"
+      ]
+    },
+    {
+      "manager": "pacman",
+      "packages": [
+        "nodejs",
+        "npm"
+      ]
+    },
+    {
+      "manager": "zypper",
+      "packages": [
+        "nodejs-default",
+        "npm-default"
+      ]
+    },
+    {
+      "manager": "apk",
+      "packages": [
+        "nodejs",
+        "npm"
+      ]
+    },
+    {
+      "manager": "brew",
+      "packages": [
+        "node"
+      ],
+      "version_packages": [
+        "node@{major}"
+      ]
+    },
+    {
+      "manager": "winget",
+      "packages": [
+        "OpenJS.NodeJS.LTS"
+      ]
+    },
+    {
+      "manager": "choco",
+      "packages": [
+        "nodejs-lts"
+      ]
+    },
+    {
+      "manager": "scoop",
+      "packages": [
+        "nodejs-lts"
+      ]
+    }
+  ]
+}

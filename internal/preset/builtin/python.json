@@ -1,0 +1,92 @@
+{
+  "schema": 1,
+  "name": "python",
+  "description": "Python 3 interpreter with pip",
+  "homepage": "https://www.python.org",
+  "tags": [
+    "language",
+    "python"
+  ],
+  "detect": [
+    {
+      "command": [
+        "python3",
+        "--version"
+      ],
+      "version_regex": "Python (\\d+(?:\\.\\d+)+)"
+    },
+    {
+      "command": [
+        "python",
+        "--version"
+      ],
+      "version_regex": "Python (\\d+(?:\\.\\d+)+)"
+    }
+  ],
+  "methods": [
+    {
+      "manager": "apt",
+      "packages": [
+        "python3",
+        "python3-pip",
+        "python3-venv"
+      ]
+    },
+    {
+      "manager": "dnf",
+      "packages": [
+        "python3",
+        "python3-pip"
+      ]
+    },
+    {
+      "manager": "pacman",
+      "packages": [
+        "python",
+        "python-pip"
+      ]
+    },
+    {
+      "manager": "zypper",
+      "packages": [
+        "python3",
+        "python3-pip"
+      ]
+    },
+    {
+      "manager": "apk",
+      "packages": [
+        "python3",
+        "py3-pip"
+      ]
+    },
+    {
+      "manager": "brew",
+      "packages": [
+        "python"
+      ],
+      "version_packages": [
+        "python@{version}"
+      ]
+    },
+    {
+      "manager": "winget",
+      "packages": [
+        "Python.Python.3.12"
+      ],
+      "notes": "The Windows preset installs Python 3.12."
+    },
+    {
+      "manager": "choco",
+      "packages": [
+        "python"
+      ]
+    },
+    {
+      "manager": "scoop",
+      "packages": [
+        "python"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "name": "vscode",
+  "description": "Visual Studio Code editor",
+  "homepage": "https://code.visualstudio.com",
+  "tags": [
+    "editor"
+  ],
+  "detect": [
+    {
+      "command": [
+        "code",
+        "--version"
+      ]
+    }
+  ],
+  "methods": [
+    {
+      "manager": "brew",
+      "packages": [
+        "visual-studio-code"
+      ],
+      "cask": true,
+      "os": [
+        "darwin"
+      ]
+    },
+    {
+      "manager": "winget",
+      "packages": [
+        "Microsoft.VisualStudioCode"
+      ]
+    },
+    {
+      "manager": "choco",
+      "packages": [
+        "vscode"
+      ]
+    },
+    {
+      "manager": "scoop",
+      "packages": [
+        "vscode"
+      ],
+      "notes": "Requires the 'extras' bucket: scoop bucket add extras"
+    }
+  ]
+}

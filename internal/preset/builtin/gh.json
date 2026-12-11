@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "name": "gh",
+  "description": "GitHub command-line tool",
+  "homepage": "https://cli.github.com",
+  "tags": [
+    "vcs",
+    "github"
+  ],
+  "detect": [
+    {
+      "command": [
+        "gh",
+        "--version"
+      ],
+      "version_regex": "gh version (\\d+(?:\\.\\d+)+)"
+    }
+  ],
+  "methods": [
+    {
+      "manager": "apt",
+      "packages": [
+        "gh"
+      ],
+      "notes": "On older Ubuntu/Debian releases 'gh' may be missing from the default repositories; see https://github.com/cli/cli/blob/trunk/docs/install_linux.md"
+    },
+    {
+      "manager": "dnf",
+      "packages": [
+        "gh"
+      ]
+    },
+    {
+      "manager": "pacman",
+      "packages": [
+        "github-cli"
+      ]
+    },
+    {
+      "manager": "zypper",
+      "packages": [
+        "gh"
+      ]
+    },
+    {
+      "manager": "apk",
+      "packages": [
+        "github-cli"
+      ]
+    },
+    {
+      "manager": "brew",
+      "packages": [
+        "gh"
+      ]
+    },
+    {
+      "manager": "winget",
+      "packages": [
+        "GitHub.cli"
+      ]
+    },
+    {
+      "manager": "choco",
+      "packages": [
+        "gh"
+      ]
+    },
+    {
+      "manager": "scoop",
+      "packages": [
+        "gh"
+      ]
+    }
+  ]
+}

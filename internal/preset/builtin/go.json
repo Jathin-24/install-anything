@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "name": "go",
+  "description": "The Go programming language toolchain",
+  "homepage": "https://go.dev",
+  "tags": [
+    "language"
+  ],
+  "detect": [
+    {
+      "command": [
+        "go",
+        "version"
+      ],
+      "version_regex": "go version go(\\d+(?:\\.\\d+)+)"
+    }
+  ],
+  "methods": [
+    {
+      "manager": "apt",
+      "packages": [
+        "golang-go"
+      ]
+    },
+    {
+      "manager": "dnf",
+      "packages": [
+        "golang"
+      ]
+    },
+    {
+      "manager": "pacman",
+      "packages": [
+        "go"
+      ]
+    },
+    {
+      "manager": "zypper",
+      "packages": [
+        "go"
+      ]
+    },
+    {
+      "manager": "apk",
+      "packages": [
+        "go"
+      ]
+    },
+    {
+      "manager": "brew",
+      "packages": [
+        "go"
+      ]
+    },
+    {
+      "manager": "winget",
+      "packages": [
+        "GoLang.Go"
+      ]
+    },
+    {
+      "manager": "choco",
+      "packages": [
+        "golang"
+      ]
+    },
+    {
+      "manager": "scoop",
+      "packages": [
+        "go"
+      ]
+    }
+  ]
+}

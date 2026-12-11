@@ -1,0 +1,75 @@
+{
+  "schema": 1,
+  "name": "jq",
+  "description": "Command-line JSON processor",
+  "homepage": "https://jqlang.github.io/jq/",
+  "tags": [
+    "json",
+    "cli"
+  ],
+  "detect": [
+    {
+      "command": [
+        "jq",
+        "--version"
+      ],
+      "version_regex": "jq-(\\d+(?:\\.\\d+)+)"
+    }
+  ],
+  "methods": [
+    {
+      "manager": "apt",
+      "packages": [
+        "jq"
+      ]
+    },
+    {
+      "manager": "dnf",
+      "packages": [
+        "jq"
+      ]
+    },
+    {
+      "manager": "pacman",
+      "packages": [
+        "jq"
+      ]
+    },
+    {
+      "manager": "zypper",
+      "packages": [
+        "jq"
+      ]
+    },
+    {
+      "manager": "apk",
+      "packages": [
+        "jq"
+      ]
+    },
+    {
+      "manager": "brew",
+      "packages": [
+        "jq"
+      ]
+    },
+    {
+      "manager": "winget",
+      "packages": [
+        "jqlang.jq"
+      ]
+    },
+    {
+      "manager": "choco",
+      "packages": [
+        "jq"
+      ]
+    },
+    {
+      "manager": "scoop",
+      "packages": [
+        "jq"
+      ]
+    }
+  ]
+}

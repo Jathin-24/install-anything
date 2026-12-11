@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "name": "neovim",
+  "description": "Hyperextensible Vim-based text editor",
+  "homepage": "https://neovim.io",
+  "tags": [
+    "editor"
+  ],
+  "detect": [
+    {
+      "command": [
+        "nvim",
+        "--version"
+      ],
+      "version_regex": "NVIM v(\\d+(?:\\.\\d+)+)"
+    }
+  ],
+  "methods": [
+    {
+      "manager": "apt",
+      "packages": [
+        "neovim"
+      ]
+    },
+    {
+      "manager": "dnf",
+      "packages": [
+        "neovim"
+      ]
+    },
+    {
+      "manager": "pacman",
+      "packages": [
+        "neovim"
+      ]
+    },
+    {
+      "manager": "zypper",
+      "packages": [
+        "neovim"
+      ]
+    },
+    {
+      "manager": "apk",
+      "packages": [
+        "neovim"
+      ]
+    },
+    {
+      "manager": "brew",
+      "packages": [
+        "neovim"
+      ]
+    },
+    {
+      "manager": "winget",
+      "packages": [
+        "Neovim.Neovim"
+      ]
+    },
+    {
+      "manager": "choco",
+      "packages": [
+        "neovim"
+      ]
+    },
+    {
+      "manager": "scoop",
+      "packages": [
+        "neovim"
+      ]
+    }
+  ]
+}
