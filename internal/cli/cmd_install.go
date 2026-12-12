@@ -48,6 +48,7 @@ func cmdInstall(ctx context.Context, a *App, args []string) error {
 		if outcome != executor.OutcomeDone {
 			continue
 		}
+		a.reportSuccessfulInstall(ctx)
 		det := a.detect(ctx, p)
 		if det.Installed {
 			fmt.Fprintf(a.Out, "\n[ok] %s %s installed\n", p.Name, det.Version)

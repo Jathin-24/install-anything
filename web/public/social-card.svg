@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <rect width="1200" height="630" fill="#f8faf7"/>
+  <circle cx="1020" cy="80" r="290" fill="none" stroke="#e4ebe3" stroke-width="2"/>
+  <circle cx="230" cy="620" r="350" fill="none" stroke="#e4ebe3" stroke-width="2"/>
+  <rect x="104" y="118" width="68" height="68" rx="18" fill="#287344"/>
+  <text x="138" y="164" fill="#fff" font-family="monospace" font-size="30" font-weight="700" text-anchor="middle">ia</text>
+  <text x="104" y="300" fill="#17231b" font-family="Arial, sans-serif" font-size="72" font-weight="700" letter-spacing="-4">One setup.</text>
+  <text x="104" y="390" fill="#287344" font-family="Arial, sans-serif" font-size="72" font-weight="700" letter-spacing="-4">Any environment.</text>
+  <text x="108" y="468" fill="#68736b" font-family="Arial, sans-serif" font-size="25">Reviewed recipes · Portable workspaces · Transparent installs</text>
+  <rect x="104" y="526" width="280" height="52" rx="10" fill="#17231b"/>
+  <text x="244" y="560" fill="#d8e6db" font-family="monospace" font-size="18" text-anchor="middle">install-anything</text>
+</svg>

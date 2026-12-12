@@ -9,4 +9,6 @@ var (
 	Commit = "none"
 	// Repo is the GitHub "owner/name" that releases (and self-upgrade) use.
 	Repo = "Jathin-24/install-anything"
+	// TelemetryEndpoint is empty unless set when producing an opt-in-enabled release.
+	TelemetryEndpoint = ""
 )

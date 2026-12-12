@@ -8,6 +8,13 @@ VERSION="${VERSION:-$(git describe --tags --always --dirty 2>/dev/null | sed 's/
 COMMIT="${COMMIT:-$(git rev-parse --short HEAD 2>/dev/null || echo none)}"
 PKG=github.com/Jathin-24/install-anything/internal/version
 LDFLAGS="-s -w -X $PKG.Version=$VERSION -X $PKG.Commit=$COMMIT"
+if [ -n "${IA_TELEMETRY_ENDPOINT:-}" ]; then
+  if [[ ! "$IA_TELEMETRY_ENDPOINT" =~ ^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?/api/telemetry$ ]]; then
+    echo "IA_TELEMETRY_ENDPOINT must be an HTTPS URL ending in /api/telemetry" >&2
+    exit 1
+  fi
+  LDFLAGS="$LDFLAGS -X $PKG.TelemetryEndpoint=$IA_TELEMETRY_ENDPOINT"
+fi
 
 rm -rf dist && mkdir -p dist
 for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64; do

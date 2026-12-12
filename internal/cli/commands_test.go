@@ -16,6 +16,8 @@ import (
 	"github.com/Jathin-24/install-anything/internal/planner"
 	"github.com/Jathin-24/install-anything/internal/scanner"
 	"github.com/Jathin-24/install-anything/internal/selfupdate"
+	"github.com/Jathin-24/install-anything/internal/telemetry"
+	"github.com/Jathin-24/install-anything/internal/version"
 )
 
 // host is a tiny fake Ubuntu machine running as root: it answers scanner
@@ -92,6 +94,7 @@ func TestInstallListUpgradeUninstallLifecycle(t *testing.T) {
 	if code := run(a, "install", "git", "--yes"); code != 0 {
 		t.Fatalf("install exit %d\n%s", code, out)
 	}
+
 	want := []string{"apt-get update", "apt-get install -y git"}
 	for i, w := range want {
 		if !strings.HasSuffix(h.ran[i], w) {
@@ -351,6 +354,77 @@ func TestUserPresetFolderIsPickedUp(t *testing.T) {
 	writeFile2()
 	if code := run(a, "install", "mine", "--yes"); code != 0 || !strings.HasSuffix(h.ran[len(h.ran)-1], "apt-get install -y mine") {
 		t.Fatalf("code=%d ran=%v", code, h.ran)
+	}
+}
+
+func TestInstallTelemetryRequiresOptIn(t *testing.T) {
+	var calls int
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		w.WriteHeader(http.StatusAccepted)
+	}))
+	defer server.Close()
+	oldEndpoint := version.TelemetryEndpoint
+	version.TelemetryEndpoint = server.URL + "/api/telemetry"
+	defer func() { version.TelemetryEndpoint = oldEndpoint }()
+
+	a, host, _, _ := newHostApp(t, "")
+	if code := run(a, "install", "git", "--yes"); code != 0 {
+		t.Fatalf("install without opt-in exit %d", code)
+	}
+	if calls != 0 {
+		t.Fatalf("telemetry requests without opt-in = %d, want 0", calls)
+	}
+
+	if err := telemetry.SetEnabled(a.Home, true); err != nil {
+		t.Fatal(err)
+	}
+	delete(host.bins, "git")
+	if code := run(a, "install", "git", "--yes"); code != 0 {
+		t.Fatalf("install with opt-in exit %d", code)
+	}
+	if calls != 1 {
+		t.Fatalf("telemetry requests with opt-in = %d, want 1", calls)
+	}
+}
+
+func TestTelemetryCommandRequiresConfiguredEndpoint(t *testing.T) {
+	oldEndpoint := version.TelemetryEndpoint
+	version.TelemetryEndpoint = ""
+	defer func() { version.TelemetryEndpoint = oldEndpoint }()
+
+	a, _, out, errb := newHostApp(t, "")
+	if code := run(a, "telemetry", "status"); code != 0 || !strings.Contains(out.String(), "unavailable") {
+		t.Fatalf("status: exit %d, output %q", code, out.String())
+	}
+	if code := run(a, "telemetry", "enable"); code == 0 || !strings.Contains(errb.String(), "not configured") {
+		t.Fatalf("enable: exit %d, error %q", code, errb.String())
+	}
+	if _, err := os.Stat(filepath.Join(a.Home, "telemetry.json")); !os.IsNotExist(err) {
+		t.Fatalf("enable without endpoint wrote settings: %v", err)
+	}
+}
+
+func TestTelemetryCommandOptInAndDisable(t *testing.T) {
+	oldEndpoint := version.TelemetryEndpoint
+	version.TelemetryEndpoint = "https://metrics.example/api/telemetry"
+	defer func() { version.TelemetryEndpoint = oldEndpoint }()
+
+	a, _, out, _ := newHostApp(t, "")
+	if code := run(a, "telemetry", "enable"); code != 0 || !strings.Contains(out.String(), "Telemetry enabled") {
+		t.Fatalf("enable: exit %d, output %q", code, out.String())
+	}
+	enabled, err := telemetry.Enabled(a.Home)
+	if err != nil || !enabled {
+		t.Fatalf("enabled setting = %v, %v", enabled, err)
+	}
+	out.Reset()
+	if code := run(a, "telemetry", "disable"); code != 0 || !strings.Contains(out.String(), "Telemetry disabled") {
+		t.Fatalf("disable: exit %d, output %q", code, out.String())
+	}
+	enabled, err = telemetry.Enabled(a.Home)
+	if err != nil || enabled {
+		t.Fatalf("disabled setting = %v, %v", enabled, err)
 	}
 }
 

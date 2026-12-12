@@ -1,0 +1,27 @@
+name: Recipe request
+description: Request a reviewed setup recipe for a public project.
+labels: ["recipe-request"]
+body:
+  - type: input
+    id: repository
+    attributes:
+      label: Official GitHub repository
+      placeholder: https://github.com/owner/repository
+    validations:
+      required: true
+  - type: textarea
+    id: setup
+    attributes:
+      label: What setup should be simplified?
+      description: Link official installation documentation and describe supported platforms.
+    validations:
+      required: true
+  - type: checkboxes
+    id: source
+    attributes:
+      label: Source and safety
+      options:
+        - label: This is a public project and I have linked an official source for its installation instructions.
+          required: true
+        - label: I understand that submitting a request does not publish or install the project.
+          required: true

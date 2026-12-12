@@ -20,6 +20,8 @@ jobs:
           go-version: "1.22"
       - run: go test ./...
       - run: VERSION="${GITHUB_REF_NAME#v}" scripts/build-dist.sh
+        env:
+          IA_TELEMETRY_ENDPOINT: ${{ vars.IA_TELEMETRY_ENDPOINT }}
       - run: gh release create "$GITHUB_REF_NAME" dist/* --generate-notes
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

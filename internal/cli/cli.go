@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"text/tabwriter"
 
@@ -17,6 +18,8 @@ import (
 	"github.com/Jathin-24/install-anything/internal/preset"
 	"github.com/Jathin-24/install-anything/internal/scanner"
 	"github.com/Jathin-24/install-anything/internal/state"
+	"github.com/Jathin-24/install-anything/internal/telemetry"
+	"github.com/Jathin-24/install-anything/internal/version"
 )
 
 // App holds everything a command needs. Tests replace the fields.
@@ -62,7 +65,21 @@ func register(name, summary string, h handler) {
 }
 
 // helpOrder is the preferred order of commands in `ia help`.
-var helpOrder = []string{"install", "workspace", "catalog", "upgrade", "uninstall", "list", "search", "info", "scan", "doctor", "presets", "version"}
+var helpOrder = []string{"install", "workspace", "catalog", "upgrade", "uninstall", "list", "search", "info", "scan", "doctor", "presets", "telemetry", "version"}
+
+func (a *App) reportSuccessfulInstall(ctx context.Context) {
+	enabled, err := telemetry.Enabled(a.Home)
+	if err != nil {
+		fmt.Fprintf(a.Err, "warning: could not read telemetry settings: %v\n", err)
+		return
+	}
+	if !enabled || version.TelemetryEndpoint == "" {
+		return
+	}
+	if err := telemetry.Send(ctx, version.TelemetryEndpoint, version.Version, runtime.GOOS, runtime.GOARCH); err != nil {
+		fmt.Fprintf(a.Err, "warning: install succeeded, but telemetry was not sent: %v\n", err)
+	}
+}
 
 type usageError struct{ msg string }
 

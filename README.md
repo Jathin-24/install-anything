@@ -17,6 +17,7 @@ ia upgrade --self         # upgrade ia itself (checksum-verified)
 ia uninstall git
 ia doctor                 # check this machine and ia's own health
 ia scan --json            # what ia detects (OS, distro, WSL, package managers)
+ia telemetry status       # optional install metrics are off by default
 ```
 
 Useful flags: `--dry-run` (show the plan only), `--yes` (skip the question),
@@ -79,9 +80,12 @@ and `examples/presets/bat.json`. Check one with `ia presets validate my.json`.
 
 ## Community website and catalog
 
-The community website at `web/` lets people browse reviewed recipes, create project workspaces, and draft
-data-only local presets. `ia install gh:owner/repo` works only for mappings in the reviewed catalog embedded in
-the CLI. It installs through the mapped package manager; it does not clone or run the repository's scripts.
+The community website at `web/` lets people browse reviewed recipes, create project workspaces, draft data-only
+local presets, join a launch waitlist, and request a repository recipe. Public forms do not create accounts or
+publish recipes; submissions are reviewed by the maintainer. The intake API requires owner-configured Vercel,
+Supabase, and Turnstile settings. See [docs/COMMUNITY.md](docs/COMMUNITY.md) before deploying.
+`ia install gh:owner/repo` works only for mappings in the reviewed catalog embedded in the CLI. It installs
+through the mapped package manager; it does not clone or run the repository's scripts.
 
 ```sh
 ia catalog list
@@ -92,19 +96,23 @@ ia workspace validate ia.workspace.json
 ia workspace install ia.workspace.json --dry-run
 ```
 
-Run the website locally with `cd web; npm ci; npm run dev`. See [docs/COMMUNITY.md](docs/COMMUNITY.md) for
-the user and contributor workflows. Cloud accounts, a database, dynamic catalog updates, source-build recipes,
-AI, and direct browser-to-CLI installation are future work; they are tracked in the [roadmap](docs/ROADMAP.md).
+Run the website locally with `cd web; npm ci; npm run dev`. The Vite server runs the static UI; use Vercel's
+local development server to exercise API routes. See [docs/COMMUNITY.md](docs/COMMUNITY.md) for environment
+setup, privacy, moderation, and deployment. The app has no public accounts, hosted recipe publishing,
+page-view analytics, dynamic catalog updates, source-build recipes, AI, or direct browser-to-CLI installation.
+These limits are tracked in the [roadmap](docs/ROADMAP.md).
 
 ## Where ia keeps things
 
 `~/.config/ia` on Linux, `~/Library/Application Support/ia` on macOS, `%AppData%\ia` on Windows
-(override with the `IA_HOME` environment variable): `state.json` (what ia installed), `ia.log`, `presets/`.
+(override with the `IA_HOME` environment variable): `state.json` (what ia installed), `ia.log`,
+`telemetry.json` (only after opt-in), and `presets/`.
 
 ## Test it
 
 ```sh
 make test                      # unit + integration tests (any OS with Go)
+cd web && npm run test:api     # mocked public intake and telemetry API tests
 scripts/smoke-test.sh          # safe command checks on the built binary
 scripts/smoke-test.sh --real   # also really installs, upgrades and removes jq
 tests/e2e/docker-e2e.sh        # real installs on Ubuntu, Debian, Fedora, Alpine, Arch, openSUSE (Docker)

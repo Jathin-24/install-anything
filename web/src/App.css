@@ -407,6 +407,28 @@ h1 span {
 .author-builder .workspace-preview > .full-button { width: calc(100% - 30px); margin: 0 15px 12px; }
 .author-builder .preview-footnote { padding-top: 2px; }
 
+.community-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 20px; align-items: start; }
+.community-policy { margin-bottom: 20px; }
+.intake-card { min-width: 0; padding: 21px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.intake-card h3 { margin: 10px 0 7px; color: var(--ink); font-size: 19px; letter-spacing: -0.035em; }
+.intake-card > p { margin: 0 0 17px; color: var(--muted); font-size: 11px; line-height: 1.65; }
+.intake-form { display: flex; flex-direction: column; gap: 13px; }
+.intake-form > label:not(.consent-row):not(.bot-field) { display: flex; flex-direction: column; gap: 7px; color: #445047; font-size: 11px; font-weight: 650; }
+.intake-form input:not([type="checkbox"]),
+.intake-form textarea,
+.intake-form select { width: 100%; padding: 10px 11px; box-sizing: border-box; border: 1px solid #e0e6df; border-radius: 6px; outline: none; color: var(--ink); background: #fff; font: 11px var(--sans); }
+.intake-form textarea { resize: vertical; }
+.intake-form input:focus,
+.intake-form textarea:focus,
+.intake-form select:focus { border-color: #82a68c; box-shadow: 0 0 0 3px #4e8d5b16; }
+.consent-row { display: flex; flex-direction: row; align-items: flex-start; gap: 9px; color: #68736b; font-size: 10px; font-weight: 450; line-height: 1.55; }
+.consent-row input { margin: 2px 0 0; accent-color: var(--green); }
+.bot-field { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.setup-notice { margin: 0; padding: 10px; border: 1px solid #e8eee7; border-radius: 6px; color: #68736b; background: #f8faf7; font-size: 10px; line-height: 1.55; }
+.form-message { margin: 0; font-size: 11px; line-height: 1.5; }
+.form-message.success { color: #317047; }
+.form-message.error { color: #a83e38; }
+
 .notice { position: fixed; z-index: 5; right: 24px; bottom: 24px; max-width: min(400px, calc(100vw - 48px)); padding: 12px 14px; display: flex; align-items: center; gap: 15px; border-radius: 8px; color: #fff; background: #1d2b21; box-shadow: 0 8px 25px #101a1240; font-size: 12px; }
 .notice button { border: 0; color: #fff; background: transparent; cursor: pointer; font-size: 18px; }
 .loading,
@@ -427,7 +449,8 @@ h1 span {
   .terminal-card { justify-self: start; }
   .recipe-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .workspace-builder,
-  .author-builder { grid-template-columns: 1fr; }
+  .author-builder,
+  .community-grid { grid-template-columns: 1fr; }
   .trust-strip { flex-wrap: wrap; justify-content: flex-start; padding-top: 12px; padding-bottom: 12px; }
 }
 
@@ -453,6 +476,7 @@ h1 span {
   .method-row { grid-template-columns: 1fr; }
   .method-remove { justify-self: end; }
   .workspace-preview pre { font-size: 9px; }
+  .intake-card { padding: 15px; }
   .footer { padding: 15px 0; align-items: flex-start; flex-direction: column; }
 }
 

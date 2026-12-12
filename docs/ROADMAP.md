@@ -13,8 +13,8 @@ is implemented and tested.
 
 ## Principles and trust model
 
-- Start with GitHub as the catalog's public source and review workflow; do not operate a database or central
-  service until there is a demonstrated need.
+- Keep GitHub as the catalog's public source and review workflow. A small database-backed API may accept waitlist
+  and project requests, but must not become an unreviewed recipe source or require public accounts.
 - Community recipes are declarative data, validated by a versioned schema. A schema validator catches mistakes;
   it does not prove that a recipe is safe, so maintainers still review changes.
 - Resolve a community request such as `ia install gh:owner/repo@version` only through a reviewed catalog entry.
@@ -44,6 +44,9 @@ presets. CI builds and lints the website and tests the Go code.
 Current boundaries: the catalog is embedded in the binary; changes require a release. GitHub aliases map to
 package-manager installs and do not fetch/build upstream source. Website drafts are local downloads, not
 published until a maintainer-reviewed pull request is merged. Workspaces are local files without cloud sync.
+The website includes waitlist and repository-request endpoints, but they remain unavailable until the owner
+configures Vercel, Supabase, Turnstile, and the canonical domain. There is no public account or publisher flow.
+CLI install metrics are separately opt-in and off by default. Page-view analytics are not implemented.
 
 ### 2. Harden and version the community catalog
 
@@ -96,4 +99,9 @@ Before calling the community installer production-ready:
 6. Publish checksummed (and, when key management is in place, signed) releases; document support policy,
    deprecation, security reports, and recovery steps.
 7. Keep the catalog usable without sending telemetry or system inventory to a server. Add a hosted API only if
-   GitHub-based distribution no longer meets reliability or scale needs.
+   GitHub-based distribution no longer meets reliability or scale needs; public intake APIs must remain
+   independent from catalog publication.
+8. Configure and exercise the public intake in a real Vercel/Supabase/Turnstile deployment, verify owner-only
+   access and deletion/retention procedures, and publish the privacy/contact policy before announcing it.
+9. Add and verify website page-view analytics only after the owner approves an integration and its disclosure;
+   never report unique-user counts from the anonymous CLI install-action events.

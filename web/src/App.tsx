@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import PublicIntake from './PublicIntake.tsx'
 import './App.css'
 
 type Probe = { command: string[]; version_regex?: string }
@@ -30,7 +31,7 @@ function App() {
   const [catalog, setCatalog] = useState<Catalog | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
-  const [activeTab, setActiveTab] = useState<'discover' | 'workspace' | 'author'>('discover')
+  const [activeTab, setActiveTab] = useState<'discover' | 'workspace' | 'author' | 'community'>('discover')
   const [query, setQuery] = useState('')
   const [workspaceName, setWorkspaceName] = useState('student-toolkit')
   const [workspaceDescription, setWorkspaceDescription] = useState('')
@@ -198,6 +199,7 @@ function App() {
           <button className={activeTab === 'discover' ? 'nav-tab active' : 'nav-tab'} onClick={() => setActiveTab('discover')}>Discover</button>
           <button className={activeTab === 'workspace' ? 'nav-tab active' : 'nav-tab'} onClick={() => setActiveTab('workspace')}>Workspaces</button>
           <button className={activeTab === 'author' ? 'nav-tab active' : 'nav-tab'} onClick={() => setActiveTab('author')}>Create a template</button>
+          <button className={activeTab === 'community' ? 'nav-tab active' : 'nav-tab'} onClick={() => setActiveTab('community')}>Community</button>
         </nav>
         <a className="github-link" href="https://github.com/Jathin-24/install-anything" target="_blank" rel="noreferrer">GitHub <span aria-hidden="true">↗</span></a>
       </header>
@@ -338,11 +340,29 @@ function App() {
             </div>
           </section>
         )}
+
+        {activeTab === 'community' && (
+          <section className="content-section">
+            <div className="section-heading">
+              <div>
+                <span className="eyebrow">COMMUNITY, WITHOUT PUBLIC ACCOUNTS</span>
+                <h2>Help choose what gets easier.</h2>
+                <p>Join the launch waitlist or suggest an upstream project. The maintainer reviews every request before anything is added.</p>
+              </div>
+            </div>
+            <div className="catalog-note community-policy">
+              <span className="note-icon">i</span>
+              <p>There is no public sign-up, login, or hosted recipe publishing. Templates can be drafted locally and proposed through GitHub; only reviewed changes enter the released catalog.</p>
+            </div>
+            <PublicIntake />
+          </section>
+        )}
       </main>
 
       <footer className="footer">
         <a className="brand footer-brand" href="#"><span className="brand-mark">ia</span><span>install anything</span></a>
         <span>Open source, reviewed by people. Installed with your approval.</span>
+        <a href="/privacy.html">Privacy</a>
         <a href="https://github.com/Jathin-24/install-anything" target="_blank" rel="noreferrer">Contribute on GitHub ↗</a>
       </footer>
     </div>
