@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"context"
+	"os"
 	"strings"
 	"testing"
 )
@@ -54,5 +55,12 @@ func TestUnknownCommand(t *testing.T) {
 	}
 	if !strings.Contains(errb.String(), "unknown command") {
 		t.Fatalf("stderr: %q", errb.String())
+	}
+}
+
+func writeFile(t *testing.T, path, content string) {
+	t.Helper()
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
 	}
 }

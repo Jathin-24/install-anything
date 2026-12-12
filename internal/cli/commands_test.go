@@ -1,0 +1,250 @@
+package cli
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"strings"
+	"testing"
+
+	"github.com/Jathin-24/install-anything/internal/planner"
+	"github.com/Jathin-24/install-anything/internal/scanner"
+)
+
+// host is a tiny fake Ubuntu machine running as root: it answers scanner
+// questions and "executes" apt-get commands by editing its own tool list.
+type host struct {
+	bins    map[string]string
+	ran     []string
+	failRun bool
+}
+
+func (h *host) Run(_ context.Context, s planner.Step, _, _ io.Writer) error {
+	h.ran = append(h.ran, s.String())
+	if h.failRun {
+		return errors.New("exit status 100")
+	}
+	has := func(x string) bool {
+		for _, a := range s.Argv {
+			if a == x {
+				return true
+			}
+		}
+		return false
+	}
+	switch {
+	case has("--only-upgrade") && has("git"):
+		h.bins["git"] = "git version 2.44.0"
+	case has("install") && has("git"):
+		h.bins["git"] = "git version 2.43.0"
+	case has("remove") && has("git"):
+		delete(h.bins, "git")
+	}
+	return nil
+}
+
+func (h *host) scanner() *scanner.Scanner {
+	return &scanner.Scanner{
+		GOOS: "linux", GOARCH: "amd64",
+		LookPath: func(n string) (string, error) {
+			if _, ok := h.bins[n]; ok {
+				return "/usr/bin/" + n, nil
+			}
+			return "", errors.New("not found")
+		},
+		ReadFile: func(p string) ([]byte, error) {
+			if p == "/etc/os-release" {
+				return []byte("ID=ubuntu\nVERSION_ID=24.04\n"), nil
+			}
+			return nil, errors.New("nope")
+		},
+		Getenv: func(string) string { return "" },
+		Getuid: func() int { return 0 },
+		Run: func(_ context.Context, argv []string) (string, error) {
+			if out, ok := h.bins[argv[0]]; ok {
+				return out, nil
+			}
+			return "", errors.New("not found")
+		},
+	}
+}
+
+func newHostApp(t *testing.T, stdin string) (*App, *host, *bytes.Buffer, *bytes.Buffer) {
+	t.Helper()
+	h := &host{bins: map[string]string{"apt-get": ""}}
+	var out, errb bytes.Buffer
+	a := &App{In: strings.NewReader(stdin), Out: &out, Err: &errb, Home: t.TempDir(), Scanner: h.scanner(), Runner: h}
+	return a, h, &out, &errb
+}
+
+func run(a *App, args ...string) int { return a.Run(context.Background(), args) }
+
+func TestInstallListUpgradeUninstallLifecycle(t *testing.T) {
+	a, h, out, _ := newHostApp(t, "")
+
+	if code := run(a, "install", "git", "--yes"); code != 0 {
+		t.Fatalf("install exit %d\n%s", code, out)
+	}
+	want := []string{"apt-get update", "apt-get install -y git"}
+	for i, w := range want {
+		if !strings.HasSuffix(h.ran[i], w) {
+			t.Fatalf("step %d = %q, want suffix %q", i, h.ran[i], w)
+		}
+	}
+	out.Reset()
+	if code := run(a, "list"); code != 0 || !strings.Contains(out.String(), "git") || !strings.Contains(out.String(), "2.43.0") || !strings.Contains(out.String(), "apt") {
+		t.Fatalf("list: %d\n%s", code, out)
+	}
+
+	out.Reset()
+	if code := run(a, "upgrade", "--all", "--yes"); code != 0 || !strings.Contains(out.String(), "upgraded to 2.44.0") {
+		t.Fatalf("upgrade: %d\n%s", code, out)
+	}
+	out.Reset()
+	run(a, "list")
+	if !strings.Contains(out.String(), "2.44.0") {
+		t.Fatalf("state not updated:\n%s", out)
+	}
+
+	out.Reset()
+	if code := run(a, "uninstall", "git", "--yes"); code != 0 || !strings.Contains(out.String(), "removed") {
+		t.Fatalf("uninstall: %d\n%s", code, out)
+	}
+	out.Reset()
+	run(a, "list")
+	if !strings.Contains(out.String(), "No tools installed") {
+		t.Fatalf("state not cleared:\n%s", out)
+	}
+}
+
+func TestDryRunChangesNothing(t *testing.T) {
+	a, h, out, _ := newHostApp(t, "")
+	if code := run(a, "install", "--dry-run", "git"); code != 0 {
+		t.Fatalf("exit %d", code)
+	}
+	if len(h.ran) != 0 || !strings.Contains(out.String(), "Dry run") {
+		t.Fatalf("ran=%v out=%s", h.ran, out)
+	}
+	if entries, _ := a.store().List(); len(entries) != 0 {
+		t.Fatal("dry run recorded state")
+	}
+}
+
+func TestDecliningRunsNothing(t *testing.T) {
+	a, h, _, errb := newHostApp(t, "n\n")
+	if code := run(a, "install", "git"); code != 1 {
+		t.Fatalf("want exit 1, got %d", code)
+	}
+	if len(h.ran) != 0 || !strings.Contains(errb.String(), "aborted") {
+		t.Fatalf("ran=%v err=%s", h.ran, errb)
+	}
+	a2, h2, _, _ := newHostApp(t, "y\n")
+	if code := run(a2, "install", "git"); code != 0 || len(h2.ran) != 2 {
+		t.Fatalf("code=%d ran=%v", code, h2.ran)
+	}
+}
+
+func TestAlreadyInstalledIsNotReinstalled(t *testing.T) {
+	a, h, out, _ := newHostApp(t, "")
+	h.bins["git"] = "git version 2.40.0"
+	if code := run(a, "install", "git", "--yes"); code != 0 || len(h.ran) != 0 || !strings.Contains(out.String(), "already installed (2.40.0)") {
+		t.Fatalf("code=%d ran=%v out=%s", code, h.ran, out)
+	}
+}
+
+func TestFailedInstallIsNotRecorded(t *testing.T) {
+	a, h, _, errb := newHostApp(t, "")
+	h.failRun = true
+	if code := run(a, "install", "git", "--yes"); code != 1 {
+		t.Fatalf("want exit 1, got %d", code)
+	}
+	if !strings.Contains(errb.String(), "step 1 failed") {
+		t.Fatalf("stderr: %s", errb)
+	}
+	if entries, _ := a.store().List(); len(entries) != 0 {
+		t.Fatal("failed install was recorded")
+	}
+}
+
+func TestUnknownPresetSuggestsSearch(t *testing.T) {
+	a, _, _, errb := newHostApp(t, "")
+	if code := run(a, "install", "nopenope", "--yes"); code != 1 || !strings.Contains(errb.String(), "ia search") {
+		t.Fatalf("code=%d err=%s", code, errb)
+	}
+}
+
+func TestUsageErrorsExitTwo(t *testing.T) {
+	a, _, _, _ := newHostApp(t, "")
+	for _, args := range [][]string{
+		{"install"},
+		{"install", "git", "--bogus-flag"},
+		{"uninstall"},
+		{"upgrade"},
+		{"upgrade", "--self", "--all"},
+		{"info"},
+	} {
+		if code := run(a, args...); code != 2 {
+			t.Errorf("%v: want exit 2, got %d", args, code)
+		}
+	}
+}
+
+func TestUpgradeAllWithEmptyState(t *testing.T) {
+	a, _, out, _ := newHostApp(t, "")
+	if code := run(a, "upgrade", "--all", "--yes"); code != 0 || !strings.Contains(out.String(), "Nothing installed by ia") {
+		t.Fatalf("code=%d out=%s", code, out)
+	}
+}
+
+func TestSearchAndInfo(t *testing.T) {
+	a, _, out, _ := newHostApp(t, "")
+	if code := run(a, "search", "version", "control"); code != 0 || !strings.Contains(out.String(), "git") {
+		t.Fatalf("search: %d\n%s", code, out)
+	}
+	out.Reset()
+	run(a, "search", "zzzzqqq")
+	if !strings.Contains(out.String(), "No presets match") {
+		t.Fatalf("out: %s", out)
+	}
+	out.Reset()
+	if code := run(a, "info", "docker"); code != 0 || !strings.Contains(out.String(), "docker.io") || !strings.Contains(out.String(), "cask") {
+		t.Fatalf("info: %d\n%s", code, out)
+	}
+}
+
+func TestScanJSONAndListScan(t *testing.T) {
+	a, h, out, _ := newHostApp(t, "")
+	h.bins["git"] = "git version 2.43.0"
+	if code := run(a, "scan", "--json"); code != 0 {
+		t.Fatalf("exit %d", code)
+	}
+	var info scanner.Info
+	if err := json.Unmarshal(out.Bytes(), &info); err != nil || info.OS != "linux" || info.Distro != "ubuntu" || len(info.Managers) != 1 {
+		t.Fatalf("bad JSON %v: %s", err, out)
+	}
+	out.Reset()
+	if code := run(a, "list", "--scan"); code != 0 || !strings.Contains(out.String(), "installed") {
+		t.Fatalf("list --scan: %d\n%s", code, out)
+	}
+	out.Reset()
+	run(a, "list", "--json")
+	var entries []any
+	if err := json.Unmarshal(out.Bytes(), &entries); err != nil {
+		t.Fatalf("list --json invalid: %v: %s", err, out)
+	}
+}
+
+func TestPresetFileFlag(t *testing.T) {
+	a, h, _, _ := newHostApp(t, "")
+	dir := t.TempDir()
+	path := dir + "/mytool.json"
+	writeFile(t, path, `{"schema":1,"name":"mytool","description":"mine","detect":[{"command":["mytool","--version"]}],"methods":[{"manager":"apt","packages":["mytool-pkg"]}]}`)
+	if code := run(a, "install", "mytool", "--preset-file", path, "--yes"); code != 0 {
+		t.Fatalf("exit %d", code)
+	}
+	if !strings.HasSuffix(h.ran[len(h.ran)-1], "apt-get install -y mytool-pkg") {
+		t.Fatalf("ran %v", h.ran)
+	}
+}

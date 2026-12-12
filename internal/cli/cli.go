@@ -9,23 +9,44 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"sort"
 	"text/tabwriter"
+
+	"github.com/Jathin-24/install-anything/internal/executor"
+	"github.com/Jathin-24/install-anything/internal/preset"
+	"github.com/Jathin-24/install-anything/internal/scanner"
+	"github.com/Jathin-24/install-anything/internal/state"
 )
 
 // App holds everything a command needs. Tests replace the fields.
 type App struct {
-	In   io.Reader
-	Out  io.Writer
-	Err  io.Writer
-	Home string // ia's config/state directory
+	In      io.Reader
+	Out     io.Writer
+	Err     io.Writer
+	Home    string // ia's config/state directory
+	Scanner *scanner.Scanner
+	Runner  executor.Runner
+	Advisor executor.Advisor // nil in v1; the hook for LLM-assisted recovery
 }
 
 // New returns an App wired to the real terminal.
 func New() *App {
-	home, _ := os.UserConfigDir()
-	return &App{In: os.Stdin, Out: os.Stdout, Err: os.Stderr, Home: home}
+	return &App{
+		In: os.Stdin, Out: os.Stdout, Err: os.Stderr,
+		Home:    state.DefaultDir(),
+		Scanner: scanner.New(),
+		Runner:  &executor.ExecRunner{Stdin: os.Stdin},
+	}
 }
+
+func (a *App) registry(extra []string) (*preset.Registry, error) {
+	return preset.NewRegistry(filepath.Join(a.Home, "presets"), extra...)
+}
+
+func (a *App) store() *state.Store { return state.New(a.Home) }
+
+func (a *App) logger() *executor.Logger { return executor.NewLogger(filepath.Join(a.Home, "ia.log")) }
 
 type handler func(ctx context.Context, a *App, args []string) error
 

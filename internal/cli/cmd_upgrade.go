@@ -1,0 +1,102 @@
+package cli
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/Jathin-24/install-anything/internal/executor"
+	"github.com/Jathin-24/install-anything/internal/pkgmgr"
+	"github.com/Jathin-24/install-anything/internal/state"
+)
+
+const usageUpgrade = "ia upgrade <preset>... | --all | --self [--check] [--force] [--yes] [--dry-run]"
+
+// selfUpgrade is set by cmd_self.go (phase 7).
+var selfUpgrade func(ctx context.Context, a *App, check, force bool) error
+
+func init() {
+	register("upgrade", "Upgrade tools (ia upgrade git, ia upgrade --all, ia upgrade --self)", cmdUpgrade)
+}
+
+func cmdUpgrade(ctx context.Context, a *App, args []string) error {
+	fs := newFlagSet("upgrade")
+	var f opFlags
+	f.bind(fs)
+	var all, self, check, force bool
+	fs.BoolVar(&all, "all", false, "")
+	fs.BoolVar(&self, "self", false, "")
+	fs.BoolVar(&check, "check", false, "")
+	fs.BoolVar(&force, "force", false, "")
+	pos, err := parse(fs, args, usageUpgrade)
+	if err != nil {
+		return err
+	}
+	if self {
+		if all || len(pos) > 0 {
+			return usagef("--self cannot be combined with other targets\nusage: %s", usageUpgrade)
+		}
+		if selfUpgrade == nil {
+			return fmt.Errorf("self-upgrade is not available in this build")
+		}
+		return selfUpgrade(ctx, a, check, force)
+	}
+	st := a.store()
+	names := pos
+	if all {
+		if len(pos) > 0 {
+			return usagef("--all cannot be combined with preset names\nusage: %s", usageUpgrade)
+		}
+		entries, err := st.List()
+		if err != nil {
+			return err
+		}
+		for _, e := range entries {
+			names = append(names, e.Name)
+		}
+		if len(names) == 0 {
+			fmt.Fprintln(a.Out, "Nothing installed by ia yet. Try: ia install git")
+			return nil
+		}
+	}
+	if len(names) == 0 {
+		return usagef("usage: %s", usageUpgrade)
+	}
+	reg, err := a.registry(f.files)
+	if err != nil {
+		return err
+	}
+	info := a.Scanner.Scan(ctx)
+	failures := 0
+	for _, n := range names {
+		name, _ := splitNameVersion(n)
+		p, err := a.lookup(reg, name)
+		if err != nil {
+			return err
+		}
+		via := f.via
+		entry, known := st.Get(p.Name)
+		if via == "" && known {
+			via = entry.Manager
+		}
+		outcome, plan, err := a.runOp(ctx, pkgmgr.Upgrade, p, "", via, &f, info)
+		if err != nil {
+			if !all {
+				return err
+			}
+			fmt.Fprintf(a.Err, "ia: %s: %v\n", p.Name, err) // keep going with the others
+			failures++
+			continue
+		}
+		if outcome == executor.OutcomeDone {
+			det := a.detect(ctx, p)
+			fmt.Fprintf(a.Out, "\n[ok] %s upgraded to %s\n", p.Name, det.Version)
+			if known {
+				st.Record(state.Entry{Name: p.Name, Version: det.Version, Manager: plan.Manager})
+			}
+		}
+	}
+	if failures > 0 {
+		return exitCode(1)
+	}
+	return nil
+}

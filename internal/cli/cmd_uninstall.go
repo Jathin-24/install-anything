@@ -1,0 +1,57 @@
+package cli
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/Jathin-24/install-anything/internal/executor"
+	"github.com/Jathin-24/install-anything/internal/pkgmgr"
+)
+
+const usageUninstall = "ia uninstall <preset>... [--yes] [--dry-run] [--via <manager>]"
+
+func init() {
+	register("uninstall", "Remove tools (ia uninstall git)", cmdUninstall)
+}
+
+func cmdUninstall(ctx context.Context, a *App, args []string) error {
+	fs := newFlagSet("uninstall")
+	var f opFlags
+	f.bind(fs)
+	pos, err := parse(fs, args, usageUninstall)
+	if err != nil {
+		return err
+	}
+	if len(pos) == 0 {
+		return usagef("usage: %s", usageUninstall)
+	}
+	reg, err := a.registry(f.files)
+	if err != nil {
+		return err
+	}
+	info := a.Scanner.Scan(ctx)
+	st := a.store()
+	for _, n := range pos {
+		name, _ := splitNameVersion(n)
+		p, err := a.lookup(reg, name)
+		if err != nil {
+			return err
+		}
+		via := f.via
+		if entry, ok := st.Get(p.Name); ok && via == "" {
+			via = entry.Manager
+		}
+		outcome, _, err := a.runOp(ctx, pkgmgr.Uninstall, p, "", via, &f, info)
+		if err != nil {
+			return err
+		}
+		switch outcome {
+		case executor.OutcomeDone:
+			fmt.Fprintf(a.Out, "\n[ok] %s removed\n", p.Name)
+			st.Remove(p.Name)
+		case executor.OutcomeSkipped:
+			st.Remove(p.Name) // gone already: keep the state file honest
+		}
+	}
+	return nil
+}

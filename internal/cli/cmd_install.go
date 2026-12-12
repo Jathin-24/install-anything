@@ -1,0 +1,62 @@
+package cli
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/Jathin-24/install-anything/internal/executor"
+	"github.com/Jathin-24/install-anything/internal/pkgmgr"
+	"github.com/Jathin-24/install-anything/internal/state"
+)
+
+const usageInstall = "ia install <preset>[@version]... [--yes] [--dry-run] [--via <manager>] [--preset-file <file>]"
+
+func init() {
+	register("install", "Install one or more tools (ia install git node@20)", cmdInstall)
+}
+
+func cmdInstall(ctx context.Context, a *App, args []string) error {
+	fs := newFlagSet("install")
+	var f opFlags
+	f.bind(fs)
+	pos, err := parse(fs, args, usageInstall)
+	if err != nil {
+		return err
+	}
+	if len(pos) == 0 {
+		return usagef("usage: %s", usageInstall)
+	}
+	reg, err := a.registry(f.files)
+	if err != nil {
+		return err
+	}
+	info := a.Scanner.Scan(ctx)
+	for _, arg := range pos {
+		name, ver := splitNameVersion(arg)
+		p, err := a.lookup(reg, name)
+		if err != nil {
+			return err
+		}
+		outcome, plan, err := a.runOp(ctx, pkgmgr.Install, p, ver, f.via, &f, info)
+		if err != nil {
+			return err
+		}
+		if outcome != executor.OutcomeDone {
+			continue
+		}
+		det := a.detect(ctx, p)
+		if det.Installed {
+			fmt.Fprintf(a.Out, "\n[ok] %s %s installed\n", p.Name, det.Version)
+		} else {
+			fmt.Fprintf(a.Out, "\n[ok] %s installed, but it is not on PATH yet - open a new terminal and run it again\n", p.Name)
+		}
+		v := det.Version
+		if v == "" {
+			v = ver
+		}
+		if err := a.store().Record(state.Entry{Name: p.Name, Version: v, Manager: plan.Manager}); err != nil {
+			fmt.Fprintf(a.Err, "warning: could not record %s in the state file: %v\n", p.Name, err)
+		}
+	}
+	return nil
+}
