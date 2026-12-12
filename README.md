@@ -1,3 +1,127 @@
-# ia (Install Anything)
+# ia - Install Anything
 
-Work in progress. See the phase list in PHASES.md.
+`ia` installs and manages everyday developer tools with simple, pip-style commands.
+It looks at your machine first, picks the right package manager (apt, dnf, pacman,
+zypper, apk, Homebrew, winget, Chocolatey, Scoop), shows you the exact commands,
+and only runs them after you say yes.
+
+```
+ia install git            # install a preset
+ia install node@20        # pin a version (where the package manager allows it)
+ia list                   # what ia installed
+ia search editor          # find presets
+ia info docker            # what a preset does on each platform
+ia upgrade git            # upgrade one tool
+ia upgrade --all          # upgrade everything ia installed
+ia upgrade --self         # upgrade ia itself (checksum-verified)
+ia uninstall git
+ia doctor                 # check this machine and ia's own health
+ia scan --json            # what ia detects (OS, distro, WSL, package managers)
+```
+
+Useful flags: `--dry-run` (show the plan only), `--yes` (skip the question),
+`--via brew` (force a package manager), `--preset-file my.json` (use your own preset).
+
+## Supported platforms
+
+| Platform | Package managers used |
+|---|---|
+| Linux (Debian/Ubuntu, Fedora, Arch, openSUSE, Alpine) | apt, dnf, pacman, zypper, apk (+ Linuxbrew) |
+| WSL (Ubuntu etc.) | same as Linux - tools install inside the Linux distro |
+| macOS (Intel + Apple Silicon) | Homebrew |
+| Windows (native) | winget, Chocolatey, Scoop |
+| Other Unix | needs Homebrew; `ia doctor` tells you what is missing |
+
+Native binaries are built for linux/darwin/windows on amd64 and arm64.
+
+## Install ia
+
+**Linux / macOS / WSL**
+```sh
+curl -fsSL https://raw.githubusercontent.com/Jathin-24/install-anything/main/scripts/install.sh | sh
+```
+**Windows (PowerShell)**
+```powershell
+irm https://raw.githubusercontent.com/Jathin-24/install-anything/main/scripts/install.ps1 | iex
+```
+**From source (needs Go 1.22+)**
+```sh
+go install github.com/Jathin-24/install-anything/cmd/ia@latest
+```
+The installers download a release binary and verify its SHA-256 against `checksums.txt`
+before installing anything. After that, `ia upgrade --self` keeps it current, like `pip install -U pip`.
+
+> The installers and `ia upgrade --self` read GitHub Releases, so they work only after you
+> publish a release (see "Publish a release" below).
+
+## What you need on your machine
+
+- **Nothing** to run `ia` (it is one static binary).
+- **Linux/WSL:** `sudo` (or run as root) - apt/dnf/etc. need admin rights; ia asks for your password through sudo.
+- **macOS:** [Homebrew](https://brew.sh).
+- **Windows:** winget (built into Windows 11 / current Windows 10) or Scoop or Chocolatey (Chocolatey needs an Administrator terminal).
+- **To build/develop:** Go 1.22+, git, make. **For the multi-distro tests:** Docker.
+
+## How it stays safe
+
+- Presets are **data, not scripts**: a preset can only name packages for known package managers. It cannot contain shell commands.
+- Commands run as argument lists, **never through a shell**, so a package name can't inject anything. Names starting with `-` are rejected.
+- You see the full plan first. Nothing runs without confirmation (or `--yes`).
+- `--dry-run` shows the plan and changes nothing.
+- Every command run is logged to `ia.log` in ia's config folder (`ia presets dir` shows the neighbouring path).
+- Self-upgrade refuses to install a binary unless its checksum is listed and matches.
+- If a step fails, ia stops there, shows the output, and exits non-zero. It does not auto-rollback in v1; package managers are transactional per command, and `ia uninstall <tool>` undoes an install.
+
+## Your own presets
+
+Put a `.json` file in ia's presets folder (`ia presets dir`) or pass `--preset-file`. See `docs/PRESETS.md`
+and `examples/presets/bat.json`. Check one with `ia presets validate my.json`.
+
+## Where ia keeps things
+
+`~/.config/ia` on Linux, `~/Library/Application Support/ia` on macOS, `%AppData%\ia` on Windows
+(override with the `IA_HOME` environment variable): `state.json` (what ia installed), `ia.log`, `presets/`.
+
+## Test it
+
+```sh
+make test                      # unit + integration tests (any OS with Go)
+scripts/smoke-test.sh          # safe command checks on the built binary
+scripts/smoke-test.sh --real   # also really installs, upgrades and removes jq
+tests/e2e/docker-e2e.sh        # real installs on Ubuntu, Debian, Fedora, Alpine, Arch, openSUSE (Docker)
+```
+Windows: `.\scripts\smoke-test.ps1` (add `-Real` for a real jq install). Details in `docs/TESTING.md`.
+
+## Publish a release (enables the one-line installers and `ia upgrade --self`)
+
+```sh
+git remote add origin https://github.com/Jathin-24/install-anything.git
+git push -u origin main
+git tag v0.1.0 && git push origin v0.1.0     # the release workflow builds and uploads every binary + checksums.txt
+```
+If you use a different GitHub account/repo name, change `Repo` in `internal/version/version.go`,
+the module path in `go.mod`, and the URLs in this README and the two installer scripts.
+
+## Project layout
+
+```
+cmd/ia/                 entry point
+internal/cli/           commands (one file per command)
+internal/preset/        preset format, validation, 10 built-in presets (builtin/*.json)
+internal/pkgmgr/        how each package manager is driven
+internal/scanner/       machine + installed-tool detection
+internal/planner/       preset + scan -> ordered command plan
+internal/executor/      confirm, run without a shell, log; Advisor hook for v2
+internal/state/         what ia installed
+internal/selfupdate/    checksum-verified self-upgrade
+scripts/  tests/e2e/    installers, release build, smoke + Docker tests
+docs/                   PRESETS.md, TESTING.md, ROADMAP.md
+```
+
+## Known limits of v1
+
+- Real installs were verified on Ubuntu/apt. The macOS (brew), Windows (winget/choco/scoop), dnf, pacman, zypper and apk
+  command paths are unit-tested and built for every platform, but package names for those managers should be confirmed
+  with `tests/e2e/docker-e2e.sh` (Linux) and `scripts/smoke-test.* --real` on your own Mac/Windows machine.
+- Version pinning works only where the package manager supports it (Homebrew `name@major` packages, winget, Chocolatey).
+- No LLM error recovery yet - see `docs/ROADMAP.md`.
