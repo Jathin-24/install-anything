@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "name": "bat",
+  "description": "A cat clone with syntax highlighting (example custom preset)",
+  "homepage": "https://github.com/sharkdp/bat",
+  "tags": ["cli", "example"],
+  "detect": [
+    { "command": ["bat", "--version"], "version_regex": "bat (\\d+(?:\\.\\d+)+)" },
+    { "command": ["batcat", "--version"], "version_regex": "bat (\\d+(?:\\.\\d+)+)" }
+  ],
+  "methods": [
+    { "manager": "apt", "packages": ["bat"], "notes": "On Debian/Ubuntu the command is called 'batcat'." },
+    { "manager": "dnf", "packages": ["bat"] },
+    { "manager": "pacman", "packages": ["bat"] },
+    { "manager": "apk", "packages": ["bat"] },
+    { "manager": "brew", "packages": ["bat"] },
+    { "manager": "winget", "packages": ["sharkdp.bat"] },
+    { "manager": "choco", "packages": ["bat"] },
+    { "manager": "scoop", "packages": ["bat"] }
+  ]
+}

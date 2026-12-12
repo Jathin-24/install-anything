@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"os"
 	"strings"
 	"testing"
 
@@ -246,5 +247,51 @@ func TestPresetFileFlag(t *testing.T) {
 	}
 	if !strings.HasSuffix(h.ran[len(h.ran)-1], "apt-get install -y mytool-pkg") {
 		t.Fatalf("ran %v", h.ran)
+	}
+}
+
+func TestDoctorPassesAndFails(t *testing.T) {
+	a, _, out, _ := newHostApp(t, "")
+	if code := run(a, "doctor"); code != 0 || !strings.Contains(out.String(), "[ok] package managers: apt") {
+		t.Fatalf("doctor: %d\n%s", code, out)
+	}
+	bare, h, out2, _ := newHostApp(t, "")
+	delete(h.bins, "apt-get")
+	if code := run(bare, "doctor"); code != 1 || !strings.Contains(out2.String(), "[fail] no supported package manager") {
+		t.Fatalf("doctor on bare host: %d\n%s", code, out2)
+	}
+}
+
+func TestPresetsValidateAndDir(t *testing.T) {
+	a, _, out, errb := newHostApp(t, "")
+	if code := run(a, "presets", "validate", "../../examples/presets/bat.json"); code != 0 || !strings.Contains(out.String(), "[ok]") {
+		t.Fatalf("validate example: %d\n%s%s", code, out, errb)
+	}
+	bad := t.TempDir() + "/bad.json"
+	writeFile(t, bad, `{"schema":1,"name":"x","description":"d","detect":[{"command":["x"]}],"methods":[{"manager":"apt","packages":["x; rm -rf /"]}]}`)
+	if code := run(a, "presets", "validate", bad); code != 1 || !strings.Contains(errb.String(), "invalid package name") {
+		t.Fatalf("validate bad: %d\n%s", code, errb)
+	}
+	out.Reset()
+	if code := run(a, "presets", "dir"); code != 0 || !strings.HasSuffix(strings.TrimSpace(out.String()), "presets") {
+		t.Fatalf("dir: %d %s", code, out)
+	}
+	if code := run(a, "presets"); code != 2 {
+		t.Fatalf("want 2, got %d", code)
+	}
+}
+
+func TestUserPresetFolderIsPickedUp(t *testing.T) {
+	a, h, _, _ := newHostApp(t, "")
+	writeFile2 := func() {
+		dir := a.Home + "/presets"
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		writeFile(t, dir+"/mine.json", `{"schema":1,"name":"mine","description":"m","detect":[{"command":["mine"]}],"methods":[{"manager":"apt","packages":["mine"]}]}`)
+	}
+	writeFile2()
+	if code := run(a, "install", "mine", "--yes"); code != 0 || !strings.HasSuffix(h.ran[len(h.ran)-1], "apt-get install -y mine") {
+		t.Fatalf("code=%d ran=%v", code, h.ran)
 	}
 }
