@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/Jathin-24/install-anything/internal/executor"
 	"github.com/Jathin-24/install-anything/internal/pkgmgr"
@@ -33,6 +34,9 @@ func cmdInstall(ctx context.Context, a *App, args []string) error {
 	info := a.Scanner.Scan(ctx)
 	for _, arg := range pos {
 		name, ver := splitNameVersion(arg)
+		if strings.HasPrefix(name, "gh:") && ver != "" {
+			return usagef("version pins for GitHub project aliases are not supported yet; install the mapped preset with its supported package-manager version")
+		}
 		p, err := a.lookup(reg, name)
 		if err != nil {
 			return err

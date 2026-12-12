@@ -4,7 +4,7 @@ COMMIT  ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo none)
 PKG      = github.com/Jathin-24/install-anything/internal/version
 LDFLAGS  = -s -w -X $(PKG).Version=$(VERSION) -X $(PKG).Commit=$(COMMIT)
 
-.PHONY: build run test vet fmt install clean
+.PHONY: build run test vet fmt install clean web-build web-lint
 
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/ia ./cmd/ia
@@ -26,6 +26,12 @@ install:
 
 clean:
 	rm -rf bin dist
+
+web-build:
+	cd web && npm ci && npm run build
+
+web-lint:
+	cd web && npm run lint
 
 .PHONY: dist smoke e2e
 

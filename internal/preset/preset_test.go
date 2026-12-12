@@ -85,6 +85,10 @@ func TestRegistryOverlayAndSearch(t *testing.T) {
 	if p.Description != "my own git" {
 		t.Fatalf("user preset did not override built-in: %q", p.Description)
 	}
+	builtin, ok := r.GetBuiltin("git")
+	if !ok || builtin.Description == "my own git" {
+		t.Fatal("GetBuiltin must not return a user override")
+	}
 	if got := r.Search("json"); len(got) == 0 || got[0].Name != "jq" {
 		t.Fatalf("search json: %+v", got)
 	}

@@ -3,7 +3,9 @@ package cli
 import (
 	"context"
 	"fmt"
+	"strings"
 
+	"github.com/Jathin-24/install-anything/internal/catalog"
 	"github.com/Jathin-24/install-anything/internal/executor"
 	"github.com/Jathin-24/install-anything/internal/pkgmgr"
 	"github.com/Jathin-24/install-anything/internal/planner"
@@ -16,6 +18,21 @@ func (a *App) detect(ctx context.Context, p *preset.Preset) scanner.Detection {
 }
 
 func (a *App) lookup(reg *preset.Registry, name string) (*preset.Preset, error) {
+	if strings.HasPrefix(strings.ToLower(name), "gh:") {
+		index, err := catalog.Load()
+		if err != nil {
+			return nil, err
+		}
+		resolved, ok := index.Resolve(name)
+		if !ok {
+			return nil, fmt.Errorf("GitHub project %q is not in the reviewed catalog; run `ia catalog search` or propose it on GitHub", strings.TrimPrefix(name, "gh:"))
+		}
+		p, ok := reg.GetBuiltin(resolved)
+		if !ok {
+			return nil, fmt.Errorf("community catalog entry is invalid: preset %q is not built into this ia release", resolved)
+		}
+		return p, nil
+	}
 	p, ok := reg.Get(name)
 	if !ok {
 		return nil, fmt.Errorf("unknown preset %q (try: ia search %s)", name, name)

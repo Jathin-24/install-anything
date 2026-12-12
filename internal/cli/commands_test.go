@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -250,6 +251,60 @@ func TestPresetFileFlag(t *testing.T) {
 	}
 	if !strings.HasSuffix(h.ran[len(h.ran)-1], "apt-get install -y mytool-pkg") {
 		t.Fatalf("ran %v", h.ran)
+	}
+}
+
+func TestCatalogAndGitHubInstallAlias(t *testing.T) {
+	a, h, out, errb := newHostApp(t, "")
+	if code := run(a, "catalog", "search", "nodejs/node"); code != 0 || !strings.Contains(out.String(), "gh:nodejs/node") {
+		t.Fatalf("catalog search: %d\n%s", code, out)
+	}
+	out.Reset()
+	if code := run(a, "info", "gh:git/git"); code != 0 || !strings.Contains(out.String(), "git - Distributed version control system") {
+		t.Fatalf("GitHub alias info: %d\n%s", code, out)
+	}
+	out.Reset()
+	if code := run(a, "install", "gh:git/git", "--dry-run"); code != 0 || !strings.Contains(out.String(), "Dry run") || len(h.ran) != 0 {
+		t.Fatalf("GitHub alias dry run: %d\n%s; ran=%v", code, out, h.ran)
+	}
+	if code := run(a, "install", "gh:unknown/project", "--dry-run"); code != 1 || !strings.Contains(errb.String(), "not in the reviewed catalog") {
+		t.Fatalf("unknown GitHub repo: %d\n%s", code, errb)
+	}
+	if code := run(a, "install", "gh:git/git@2.43", "--dry-run"); code != 2 || !strings.Contains(errb.String(), "version pins for GitHub") {
+		t.Fatalf("GitHub alias version: %d\n%s", code, errb)
+	}
+}
+
+func TestGitHubAliasIgnoresUserPresetOverrides(t *testing.T) {
+	a, _, out, _ := newHostApp(t, "")
+	dir := filepath.Join(a.Home, "presets")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(dir, "git.json"), `{"schema":1,"name":"git","description":"untrusted override","detect":[{"command":["git","--version"]}],"methods":[{"manager":"apt","packages":["untrusted"]}]}`)
+	if code := run(a, "info", "gh:git/git"); code != 0 || !strings.Contains(out.String(), "Distributed version control system") || strings.Contains(out.String(), "untrusted") {
+		t.Fatalf("catalog alias must use the embedded preset: %d\n%s", code, out)
+	}
+	out.Reset()
+	if code := run(a, "info", "git"); code != 0 || !strings.Contains(out.String(), "untrusted override") {
+		t.Fatalf("normal preset lookup should still support user overrides: %d\n%s", code, out)
+	}
+}
+
+func TestWorkspaceValidateAndDryRun(t *testing.T) {
+	a, h, out, errb := newHostApp(t, "")
+	path := filepath.Join(t.TempDir(), "ia.workspace.json")
+	writeFile(t, path, `{"schema":1,"name":"student-tools","tools":[{"name":"git"},{"name":"gh:git/git"}]}`)
+	if code := run(a, "workspace", "validate", path); code != 0 || !strings.Contains(out.String(), "[ok] workspace student-tools (2 tools)") {
+		t.Fatalf("workspace validate: %d\n%s", code, out)
+	}
+	out.Reset()
+	if code := run(a, "workspace", "install", path, "--dry-run"); code != 0 || !strings.Contains(out.String(), "Dry run") || len(h.ran) != 0 {
+		t.Fatalf("workspace dry run: %d\n%s; ran=%v", code, out, h.ran)
+	}
+	out.Reset()
+	if code := run(a, "workspace", "init", "student-go", "--output", path); code != 1 || !strings.Contains(errb.String(), "refusing to overwrite") {
+		t.Fatalf("workspace init should not overwrite: %d\n%s", code, errb)
 	}
 }
 

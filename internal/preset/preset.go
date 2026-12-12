@@ -152,13 +152,14 @@ func LoadFile(path string) (*Preset, error) {
 
 // Registry is a set of presets keyed by name.
 type Registry struct {
-	byName map[string]*Preset
+	byName        map[string]*Preset
+	builtinByName map[string]*Preset
 }
 
 // NewRegistry loads the built-in presets, then overlays every *.json file in
 // userDir (if it exists) and every extra file. Later sources win.
 func NewRegistry(userDir string, extra ...string) (*Registry, error) {
-	r := &Registry{byName: map[string]*Preset{}}
+	r := &Registry{byName: map[string]*Preset{}, builtinByName: map[string]*Preset{}}
 	entries, err := builtinFS.ReadDir("builtin")
 	if err != nil {
 		return nil, err
@@ -173,6 +174,7 @@ func NewRegistry(userDir string, extra ...string) (*Registry, error) {
 			return nil, fmt.Errorf("builtin %s: %w", e.Name(), err)
 		}
 		r.byName[p.Name] = p
+		r.builtinByName[p.Name] = p
 	}
 	if userDir != "" {
 		files, _ := filepath.Glob(filepath.Join(userDir, "*.json"))
@@ -198,6 +200,12 @@ func NewRegistry(userDir string, extra ...string) (*Registry, error) {
 // Get returns the preset with the given name.
 func (r *Registry) Get(name string) (*Preset, bool) {
 	p, ok := r.byName[strings.ToLower(name)]
+	return p, ok
+}
+
+// GetBuiltin returns a preset embedded in the binary, ignoring user overrides.
+func (r *Registry) GetBuiltin(name string) (*Preset, bool) {
+	p, ok := r.builtinByName[strings.ToLower(name)]
 	return p, ok
 }
 

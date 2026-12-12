@@ -35,42 +35,51 @@ is implemented and tested.
 
 ## Delivery phases
 
-### 1. Broaden the stable preset set
+### 1. Local community MVP (implemented)
 
-Add carefully scoped, commonly requested developer tools (`cmake`, `make`, and `rust`), validate every built-in,
-and keep platform package mappings covered by tests. Confirm package names in real distro/package-manager tests
-before claiming a platform is production-verified.
+The CLI includes `cmake`, `make`, and `rust` presets, `ia catalog` commands, reviewed `gh:owner/repo` aliases,
+and project-local workspace files. The static website browses presets, exports workspaces, and drafts local
+presets. CI builds and lints the website and tests the Go code.
 
-### 2. Community catalog MVP
+Current boundaries: the catalog is embedded in the binary; changes require a release. GitHub aliases map to
+package-manager installs and do not fetch/build upstream source. Website drafts are local downloads, not
+published until a maintainer-reviewed pull request is merged. Workspaces are local files without cloud sync.
 
-- Define a versioned recipe format with identity, maintainer/repository, release, OS/architecture support,
-  dependencies, conflicts, and typed install actions.
-- Accept contributions as pull requests. Require schema validation, ownership/source checks, package-name
-  validation, reviewer approval, and CI before publication. Publish a clear contribution guide and security
-  reporting process.
-- Add remote search and an explicit GitHub-qualified install syntax. Cache immutable catalog snapshots and
-  report their revision and recipe version.
-- Keep arbitrary repository URLs and scripts out of the default install path. Allow local JSON presets for
-  experimentation; do not imply that local validation is a security audit.
+### 2. Harden and version the community catalog
+
+- Add immutable catalog snapshots and a safe update mechanism so reviewed recipes can be updated without
+  rebuilding the entire CLI for every catalog change.
+- Track recipe versions and lifecycle status (active, deprecated, disabled/withdrawn), with compatibility,
+  dependency, and conflict metadata.
+- Add platform-specific CI/e2e evidence and maintainer controls for quickly disabling a broken mapping.
+- Keep GitHub pull requests as the publication workflow; add a website-assisted PR submission flow after
+  authorization and abuse-control requirements are designed.
 
 ### 3. Versioned project setup
 
 - Add source-based project recipes only through reviewed build adapters, starting with a small supported set
-  such as Go, Node, Python, Rust, and CMake.
-- Pin source commits and artifacts; support explicit version selection, compatibility ranges, conflicts, and
-  disabled/withdrawn versions.
+  such as Go, Node, Python, Rust, and CMake. Current GitHub aliases only select package-manager presets.
+- Pin source commits and artifacts; support exact versions, compatibility ranges, conflicts, and disabled or
+  withdrawn versions.
 - Record what `ia` changed so users can inspect state and safely upgrade or remove managed installations.
 - Test install, upgrade, failure, and uninstall behavior on supported OS/architecture combinations. Build steps
   that execute upstream code must be called out separately in the approval plan.
 
-### 4. AI assistance and graphical launcher
+### 4. Cloud workspaces and publisher accounts (future)
 
-- Add opt-in, privacy-conscious environment summaries and recommendations. Keep raw inventories local unless a
-  user explicitly chooses to share a minimal summary.
+- Add an account-backed service and database only when private/cloud-synced workspaces and author dashboards are
+  ready to ship. Keep the public catalog GitHub-reviewable and workspace files exportable.
+- Use GitHub OAuth for publisher identity and PR creation; do not store long-lived user tokens in the browser or
+  upload system inventory/secrets by default.
+- Add moderation, abuse controls, audit history, data export/deletion, backups, and operational monitoring.
+
+### 5. AI assistance and launcher integration (deferred)
+
+- Add opt-in, privacy-conscious environment summaries and recommendations. The current build has no AI provider.
 - Let AI recommend reviewed recipes or explain failures; require the normal plan review and confirmation before
-  any action.
-- Build a GUI on the shared planner API, with the same plan preview, prompts, logs, cancellation, and error
-  reporting as the CLI.
+  any action. AI output must never become an arbitrary command.
+- The current website is a catalog and workspace builder, not a local installer. A future desktop app or
+  explicitly consented browser-to-CLI handoff can use the shared planner/executor.
 
 ## Production readiness gates
 

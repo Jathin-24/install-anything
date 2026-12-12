@@ -54,7 +54,8 @@ ia install bat --preset-file my-preset.json --dry-run
 
 Finding package names: `apt search <x>`, `brew search <x>`, `winget search <x>`, `scoop search <x>`, https://repology.org.
 
-Community presets are a planned feature, not a remote install capability in the current release. For now, share
-proposed presets as pull requests so they can be reviewed and tested. Presets must remain data-only: they select
-packages from supported package managers and cannot contain install scripts. See the [roadmap](ROADMAP.md) for
-the proposed catalog, project-recipe, and review model.
+The website can draft a local preset, but publication is still a pull-request workflow. Add proposed built-ins
+as data-only JSON and request maintainer review; they select packages from supported package managers and
+cannot contain install scripts. GitHub project mappings are added separately to `internal/catalog/index.json`.
+See [COMMUNITY.md](COMMUNITY.md) for the full contribution workflow and [ROADMAP.md](ROADMAP.md) for future
+hosted publishing and source-build support.

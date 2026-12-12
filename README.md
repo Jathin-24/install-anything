@@ -77,11 +77,24 @@ before installing anything. After that, `ia upgrade --self` keeps it current, li
 Put a `.json` file in ia's presets folder (`ia presets dir`) or pass `--preset-file`. See `docs/PRESETS.md`
 and `examples/presets/bat.json`. Check one with `ia presets validate my.json`.
 
-## Community recipes (planned)
+## Community website and catalog
 
-Today, `ia` installs reviewed built-in presets or local JSON presets; it does not fetch arbitrary GitHub
-repositories or execute their install scripts. The planned community catalog, review process, and safe
-GitHub-project installation design are described in [docs/ROADMAP.md](docs/ROADMAP.md).
+The community website at `web/` lets people browse reviewed recipes, create project workspaces, and draft
+data-only local presets. `ia install gh:owner/repo` works only for mappings in the reviewed catalog embedded in
+the CLI. It installs through the mapped package manager; it does not clone or run the repository's scripts.
+
+```sh
+ia catalog list
+ia install gh:nodejs/node --dry-run
+ia workspace init student-tools
+# Add tools in the website or edit the generated file, then:
+ia workspace validate ia.workspace.json
+ia workspace install ia.workspace.json --dry-run
+```
+
+Run the website locally with `cd web; npm ci; npm run dev`. See [docs/COMMUNITY.md](docs/COMMUNITY.md) for
+the user and contributor workflows. Cloud accounts, a database, dynamic catalog updates, source-build recipes,
+AI, and direct browser-to-CLI installation are future work; they are tracked in the [roadmap](docs/ROADMAP.md).
 
 ## Where ia keeps things
 
@@ -121,6 +134,7 @@ internal/executor/      confirm, run without a shell, log; Advisor hook for v2
 internal/state/         what ia installed
 internal/selfupdate/    checksum-verified self-upgrade
 scripts/  tests/e2e/    installers, release build, smoke + Docker tests
+web/                    catalog browser, workspace builder, and local preset authoring UI
 docs/                   PRESETS.md, TESTING.md, ROADMAP.md
 ```
 
@@ -130,4 +144,7 @@ docs/                   PRESETS.md, TESTING.md, ROADMAP.md
   command paths are unit-tested and built for every platform, but package names for those managers should be confirmed
   with `tests/e2e/docker-e2e.sh` (Linux) and `scripts/smoke-test.* --real` on your own Mac/Windows machine.
 - Version pinning works only where the package manager supports it (Homebrew `name@major` packages, winget, Chocolatey).
-- No LLM error recovery yet - see `docs/ROADMAP.md`.
+- The website's GitHub aliases install mapped packages; they do not build a repository from source.
+- The community catalog is embedded in CLI releases and needs a new release to distribute changes.
+- Workspaces and custom templates are local files; no cloud sync, AI integration, or website account system exists yet.
+- See `docs/ROADMAP.md` for the planned hosted registry, source-build adapters, AI, and GUI integration.
