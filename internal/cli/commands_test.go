@@ -6,12 +6,15 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
 
 	"github.com/Jathin-24/install-anything/internal/planner"
 	"github.com/Jathin-24/install-anything/internal/scanner"
+	"github.com/Jathin-24/install-anything/internal/selfupdate"
 )
 
 // host is a tiny fake Ubuntu machine running as root: it answers scanner
@@ -293,5 +296,21 @@ func TestUserPresetFolderIsPickedUp(t *testing.T) {
 	writeFile2()
 	if code := run(a, "install", "mine", "--yes"); code != 0 || !strings.HasSuffix(h.ran[len(h.ran)-1], "apt-get install -y mine") {
 		t.Fatalf("code=%d ran=%v", code, h.ran)
+	}
+}
+
+func TestUpgradeSelfCheckUsesUpdater(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Write([]byte(`{"tag_name":"v9.9.9","assets":[]}`))
+	}))
+	defer srv.Close()
+	old := newUpdater
+	defer func() { newUpdater = old }()
+	newUpdater = func() (*selfupdate.Updater, error) {
+		return &selfupdate.Updater{Repo: "o/r", APIBase: srv.URL, Current: "1.0.0", Client: srv.Client()}, nil
+	}
+	a, _, out, _ := newHostApp(t, "")
+	if code := run(a, "upgrade", "--self", "--check"); code != 0 || !strings.Contains(out.String(), "Update available: 1.0.0 -> v9.9.9") {
+		t.Fatalf("code=%d out=%s", code, out)
 	}
 }

@@ -26,3 +26,17 @@ install:
 
 clean:
 	rm -rf bin dist
+
+.PHONY: dist smoke e2e
+
+# Cross-compiled binaries + checksums.txt in ./dist
+dist:
+	VERSION=$(VERSION) scripts/build-dist.sh
+
+# Safe checks (add REAL=1 to also install/remove jq for real)
+smoke:
+	scripts/smoke-test.sh $(if $(REAL),--real,)
+
+# Real installs on several Linux distros (needs Docker)
+e2e:
+	tests/e2e/docker-e2e.sh

@@ -1,0 +1,25 @@
+name: release
+# Push a tag like v0.1.0 to publish binaries. `ia upgrade --self` and
+# scripts/install.sh download from the release this job creates.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+      - run: go test ./...
+      - run: VERSION="${GITHUB_REF_NAME#v}" scripts/build-dist.sh
+      - run: gh release create "$GITHUB_REF_NAME" dist/* --generate-notes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
