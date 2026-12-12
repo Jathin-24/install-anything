@@ -38,8 +38,10 @@ announce the forms as live until each step is configured and a production smoke 
 2. **Create Cloudflare Turnstile site keys.** Allow the exact production hostname and, if needed, a separate local
    development hostname. The site key is public; the secret key is server-only.
 3. **Import the GitHub repository into Vercel.** Set root directory to `web`, framework to Vite, build command to
-   `npm run build`, output directory to `dist`, and use Node 22 or later. Vercel detects the `api/` functions and
-   `vercel.json` security headers from this root.
+   `npm run build`, output directory to `dist`, and use Node 22 or later. The build validates the committed
+   `web/public/data/` catalog snapshots because repository-level `internal/` sources are outside this root.
+   Refresh and commit those snapshots with catalog changes. Vercel detects the `api/` functions and `vercel.json`
+   security headers from this root.
 4. **Attach the production domain in Vercel.** Choose one canonical HTTPS origin and redirect any alternate
    `www`/apex hostname to it. Set these Vercel environment variables for Production (and Preview only if using
    isolated preview secrets):
