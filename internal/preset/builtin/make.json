@@ -1,0 +1,64 @@
+{
+  "schema": 1,
+  "name": "make",
+  "description": "GNU Make build automation tool",
+  "homepage": "https://www.gnu.org/software/make/",
+  "tags": [
+    "build"
+  ],
+  "detect": [
+    {
+      "command": [
+        "gmake",
+        "--version"
+      ],
+      "version_regex": "GNU Make (\\d+(?:\\.\\d+)+)"
+    },
+    {
+      "command": [
+        "make",
+        "--version"
+      ],
+      "version_regex": "GNU Make (\\d+(?:\\.\\d+)+)"
+    }
+  ],
+  "methods": [
+    {
+      "manager": "apt",
+      "packages": [
+        "make"
+      ]
+    },
+    {
+      "manager": "dnf",
+      "packages": [
+        "make"
+      ]
+    },
+    {
+      "manager": "pacman",
+      "packages": [
+        "make"
+      ]
+    },
+    {
+      "manager": "zypper",
+      "packages": [
+        "make"
+      ]
+    },
+    {
+      "manager": "apk",
+      "packages": [
+        "make"
+      ]
+    },
+    {
+      "manager": "brew",
+      "packages": [
+        "make"
+      ],
+      "notes": "Homebrew installs GNU Make as gmake to avoid replacing macOS make."
+    }
+  ]
+}

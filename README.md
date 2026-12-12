@@ -77,6 +77,12 @@ before installing anything. After that, `ia upgrade --self` keeps it current, li
 Put a `.json` file in ia's presets folder (`ia presets dir`) or pass `--preset-file`. See `docs/PRESETS.md`
 and `examples/presets/bat.json`. Check one with `ia presets validate my.json`.
 
+## Community recipes (planned)
+
+Today, `ia` installs reviewed built-in presets or local JSON presets; it does not fetch arbitrary GitHub
+repositories or execute their install scripts. The planned community catalog, review process, and safe
+GitHub-project installation design are described in [docs/ROADMAP.md](docs/ROADMAP.md).
+
 ## Where ia keeps things
 
 `~/.config/ia` on Linux, `~/Library/Application Support/ia` on macOS, `%AppData%\ia` on Windows
@@ -107,7 +113,7 @@ the module path in `go.mod`, and the URLs in this README and the two installer s
 ```
 cmd/ia/                 entry point
 internal/cli/           commands (one file per command)
-internal/preset/        preset format, validation, 10 built-in presets (builtin/*.json)
+internal/preset/        preset format, validation, 13 built-in presets (builtin/*.json)
 internal/pkgmgr/        how each package manager is driven
 internal/scanner/       machine + installed-tool detection
 internal/planner/       preset + scan -> ordered command plan

@@ -53,3 +53,8 @@ ia install bat --preset-file my-preset.json --dry-run
 4. Commit: `git add -A && git commit -m "preset: add <name>"`.
 
 Finding package names: `apt search <x>`, `brew search <x>`, `winget search <x>`, `scoop search <x>`, https://repology.org.
+
+Community presets are a planned feature, not a remote install capability in the current release. For now, share
+proposed presets as pull requests so they can be reviewed and tested. Presets must remain data-only: they select
+packages from supported package managers and cannot contain install scripts. See the [roadmap](ROADMAP.md) for
+the proposed catalog, project-recipe, and review model.

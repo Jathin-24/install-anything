@@ -1,0 +1,69 @@
+{
+  "schema": 1,
+  "name": "cmake",
+  "description": "Cross-platform build system generator",
+  "homepage": "https://cmake.org",
+  "tags": [
+    "build",
+    "c-cpp"
+  ],
+  "detect": [
+    {
+      "command": [
+        "cmake",
+        "--version"
+      ],
+      "version_regex": "cmake version (\\d+(?:\\.\\d+)+)"
+    }
+  ],
+  "methods": [
+    {
+      "manager": "apt",
+      "packages": [
+        "cmake"
+      ]
+    },
+    {
+      "manager": "dnf",
+      "packages": [
+        "cmake"
+      ]
+    },
+    {
+      "manager": "pacman",
+      "packages": [
+        "cmake"
+      ]
+    },
+    {
+      "manager": "zypper",
+      "packages": [
+        "cmake"
+      ]
+    },
+    {
+      "manager": "apk",
+      "packages": [
+        "cmake"
+      ]
+    },
+    {
+      "manager": "brew",
+      "packages": [
+        "cmake"
+      ]
+    },
+    {
+      "manager": "winget",
+      "packages": [
+        "Kitware.CMake"
+      ]
+    },
+    {
+      "manager": "choco",
+      "packages": [
+        "cmake"
+      ]
+    }
+  ]
+}

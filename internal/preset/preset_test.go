@@ -13,10 +13,10 @@ func TestBuiltinPresetsAreValid(t *testing.T) {
 		t.Fatal(err)
 	}
 	all := r.All()
-	if len(all) < 10 {
-		t.Fatalf("expected at least 10 built-in presets, got %d", len(all))
+	if len(all) < 13 {
+		t.Fatalf("expected at least 13 built-in presets, got %d", len(all))
 	}
-	for _, name := range []string{"git", "gh", "node", "python", "docker", "go", "jq", "ripgrep", "neovim", "vscode"} {
+	for _, name := range []string{"git", "gh", "node", "python", "docker", "go", "jq", "ripgrep", "neovim", "vscode", "cmake", "make", "rust"} {
 		if _, ok := r.Get(name); !ok {
 			t.Errorf("missing built-in preset %q", name)
 		}

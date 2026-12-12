@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "name": "rust",
+  "description": "Rust compiler and Cargo toolchain",
+  "homepage": "https://www.rust-lang.org",
+  "tags": [
+    "language",
+    "systems"
+  ],
+  "detect": [
+    {
+      "command": [
+        "rustc",
+        "--version"
+      ],
+      "version_regex": "rustc (\\d+(?:\\.\\d+)+)"
+    }
+  ],
+  "methods": [
+    {
+      "manager": "apt",
+      "packages": [
+        "rustc",
+        "cargo"
+      ],
+      "notes": "Distribution packages can lag behind the current stable Rust release."
+    },
+    {
+      "manager": "dnf",
+      "packages": [
+        "rust",
+        "cargo"
+      ]
+    },
+    {
+      "manager": "pacman",
+      "packages": [
+        "rust"
+      ]
+    },
+    {
+      "manager": "zypper",
+      "packages": [
+        "rust",
+        "cargo"
+      ]
+    },
+    {
+      "manager": "apk",
+      "packages": [
+        "rust",
+        "cargo"
+      ]
+    },
+    {
+      "manager": "brew",
+      "packages": [
+        "rust"
+      ]
+    },
+    {
+      "manager": "winget",
+      "packages": [
+        "Rustlang.Rustup"
+      ]
+    },
+    {
+      "manager": "choco",
+      "packages": [
+        "rustup.install"
+      ]
+    }
+  ]
+}
