@@ -253,23 +253,26 @@ function App() {
   }
 
   async function copy(value: string, toolName?: string) {
+    // The instant select-and-copy trick runs while the click is still fresh,
+    // which some browsers require. The clipboard API is the backup.
     let done = false
     try {
-      await navigator.clipboard.writeText(value)
-      done = true
+      const area = document.createElement('textarea')
+      area.value = value
+      area.style.position = 'fixed'
+      area.style.opacity = '0'
+      document.body.appendChild(area)
+      area.focus()
+      area.select()
+      done = document.execCommand('copy')
+      area.remove()
     } catch {
-      // Some browsers block the clipboard API on a background tab. Fall back
-      // to the old select-and-copy trick so the button still works.
+      done = false
+    }
+    if (!done) {
       try {
-        const area = document.createElement('textarea')
-        area.value = value
-        area.style.position = 'fixed'
-        area.style.opacity = '0'
-        document.body.appendChild(area)
-        area.focus()
-        area.select()
-        done = document.execCommand('copy')
-        area.remove()
+        await navigator.clipboard.writeText(value)
+        done = true
       } catch {
         done = false
       }

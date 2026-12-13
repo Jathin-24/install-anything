@@ -34,19 +34,22 @@ function CopyCommand({ command }: { command: string }) {
   async function copy() {
     let done = false
     try {
-      await navigator.clipboard.writeText(command)
-      done = true
+      const area = document.createElement('textarea')
+      area.value = command
+      area.style.position = 'fixed'
+      area.style.opacity = '0'
+      document.body.appendChild(area)
+      area.focus()
+      area.select()
+      done = document.execCommand('copy')
+      area.remove()
     } catch {
+      done = false
+    }
+    if (!done) {
       try {
-        const area = document.createElement('textarea')
-        area.value = command
-        area.style.position = 'fixed'
-        area.style.opacity = '0'
-        document.body.appendChild(area)
-        area.focus()
-        area.select()
-        done = document.execCommand('copy')
-        area.remove()
+        await navigator.clipboard.writeText(command)
+        done = true
       } catch {
         done = false
       }
