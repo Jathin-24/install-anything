@@ -31,7 +31,7 @@ type portableTool struct {
 }
 
 const usageExport = "ia export [--output <file>]"
-const usageImport = "ia import <file> [--yes] [--dry-run] [--in host|wsl|docker]"
+const usageImport = "ia import <file> [--yes] [--dry-run] [--in host|wsl|docker] [--distro NAME] [--no-retry]"
 
 func init() {
 	register("export", "Save your tool list to a file (ia export)", cmdExport)
@@ -118,6 +118,19 @@ func cmdImport(ctx context.Context, a *App, args []string) error {
 		}
 	}
 	info := a.Scanner.Scan(ctx)
+	if !f.dry {
+		release, err := a.acquireLock()
+		if err != nil {
+			return err
+		}
+		defer release()
+	}
+	f.finalize()
+	if f.in == "wsl" {
+		if err := a.applyDistroToInfo(ctx, &info, &f); err != nil {
+			return err
+		}
+	}
 	fmt.Fprintf(a.Out, "Importing %d tool(s) from %s\n\n", len(doc.Tools), pos[0])
 	for _, t := range doc.Tools {
 		name, ver := splitNameVersion(t.Name)
@@ -138,6 +151,7 @@ func cmdImport(ctx context.Context, a *App, args []string) error {
 		outcome, plan, err := a.runOpForEnv(ctx, pkgmgr.Install, p, ver, f.via, env, &one, info)
 		if err != nil {
 			a.printFixHint(plan, err)
+			fmt.Fprintf(a.Err, "Import stopped here. Tools already done are recorded. Fix the error, then run the same import again to resume from %s.\n", p.Name)
 			return err
 		}
 		if outcome == executor.OutcomeSkipped && !f.dry {

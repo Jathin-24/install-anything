@@ -92,6 +92,37 @@ func TestEnvEntriesCoexist(t *testing.T) {
 		t.Fatalf("after backup want empty, got %+v", list)
 	}
 }
+func TestLockAndHistory(t *testing.T) {
+	s := New(t.TempDir())
+	release, err := s.AcquireLock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.AcquireLock(); err == nil {
+		t.Fatal("second lock must fail")
+	}
+	release()
+	if _, err := s.AcquireLock(); err != nil {
+		t.Fatalf("lock after release: %v", err)
+	}
+	s.RemoveLock()
+	if err := s.AppendHistory(HistoryEntry{Name: "git", Manager: "apt"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.AppendHistory(HistoryEntry{Name: "jq", Manager: "apt", Env: "wsl"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.ReadHistory(); len(got) != 2 || got[1].Name != "jq" {
+		t.Fatalf("history: %+v", got)
+	}
+	if last, ok := s.PopHistory(); !ok || last.Name != "jq" {
+		t.Fatalf("pop: %+v %v", last, ok)
+	}
+	if len(s.ReadHistory()) != 1 {
+		t.Fatal("pop must shorten the log")
+	}
+}
+
 func TestDefaultDirHonoursIAHome(t *testing.T) {
 	t.Setenv("IA_HOME", "/custom/place")
 	if DefaultDir() != "/custom/place" {

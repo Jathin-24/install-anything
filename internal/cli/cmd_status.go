@@ -91,6 +91,14 @@ func cmdStatus(ctx context.Context, a *App, args []string) error {
 		return err
 	}
 
+	// --adopt writes state, so it takes the lock. Plain status never does.
+	if adopt {
+		release, err := a.acquireLock()
+		if err != nil {
+			return err
+		}
+		defer release()
+	}
 	reg, err := a.registry(nil)
 	if err != nil {
 		return err

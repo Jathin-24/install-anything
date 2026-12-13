@@ -9,6 +9,7 @@ package state
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
@@ -119,10 +120,112 @@ func (s *Store) write(f file) error {
 		tmp.Close()
 		return err
 	}
+	if err := tmp.Sync(); err != nil { // write to disk before the swap, so a crash cannot leave a half file
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Chmod(0o600); err != nil {
+		tmp.Close()
+		return err
+	}
 	if err := tmp.Close(); err != nil {
 		return err
 	}
-	return os.Rename(tmp.Name(), s.path) // atomic: never leaves a half-written file
+	if err := os.Rename(tmp.Name(), s.path); err != nil {
+		// Windows cannot replace a file that is open elsewhere.
+		// Try the same dance as self-update: move the old file aside.
+		if rbErr := s.replaceOnWindows(tmp.Name()); rbErr != nil {
+			return fmt.Errorf("%w (fallback swap also failed: %v)", err, rbErr)
+		}
+		return nil
+	}
+	return nil
+}
+
+// replaceOnWindows swaps a new state file in when one rename is blocked
+// (a reader holds the old file open). The old copy goes to .bak and is
+// removed on success; on failure it is put back.
+func (s *Store) replaceOnWindows(newPath string) error {
+	bak := s.path + ".bak"
+	os.Remove(bak)
+	if _, err := os.Stat(s.path); err == nil {
+		if err := os.Rename(s.path, bak); err != nil {
+			return err
+		}
+	} else if !os.IsNotExist(err) {
+		return err
+	}
+	if err := os.Rename(newPath, s.path); err != nil {
+		os.Rename(bak, s.path) // put the old file back
+		return err
+	}
+	os.Remove(bak)
+	return nil
+}
+
+// HistoryFile is the small log of recent installs, used by `ia undo`.
+func (s *Store) HistoryFile() string { return s.path + ".history" }
+
+// HistoryEntry is one finished install step in the history log.
+type HistoryEntry struct {
+	Name    string    `json:"name"`
+	Version string    `json:"version,omitempty"`
+	Manager string    `json:"manager"`
+	Env     string    `json:"env,omitempty"`
+	At      time.Time `json:"at"`
+}
+
+// AppendHistory adds one finished install to the log (newest last). Only
+// the last 20 entries are kept, so the file stays tiny. A missing or
+// corrupt log is treated as empty; history must never break an install.
+func (s *Store) AppendHistory(h HistoryEntry) error {
+	if h.At.IsZero() {
+		h.At = time.Now().UTC()
+	}
+	entries := s.ReadHistory()
+	entries = append(entries, h)
+	if len(entries) > 20 {
+		entries = entries[len(entries)-20:]
+	}
+	if err := os.MkdirAll(filepath.Dir(s.path), 0o700); err != nil {
+		return err
+	}
+	data, err := json.Marshal(entries)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(s.HistoryFile(), append(data, '\n'), 0o600)
+}
+
+// ReadHistory returns the install log, newest last. A missing or
+// corrupt log returns an empty slice, so `ia undo` can say so clearly.
+func (s *Store) ReadHistory() []HistoryEntry {
+	data, err := os.ReadFile(s.HistoryFile())
+	if err != nil {
+		return nil
+	}
+	var entries []HistoryEntry
+	if err := json.Unmarshal(data, &entries); err != nil {
+		return nil
+	}
+	return entries
+}
+
+// PopHistory removes and returns the newest entry in the log.
+func (s *Store) PopHistory() (HistoryEntry, bool) {
+	entries := s.ReadHistory()
+	if len(entries) == 0 {
+		return HistoryEntry{}, false
+	}
+	last := entries[len(entries)-1]
+	entries = entries[:len(entries)-1]
+	if len(entries) == 0 {
+		os.Remove(s.HistoryFile())
+		return last, true
+	}
+	data, _ := json.Marshal(entries)
+	os.WriteFile(s.HistoryFile(), append(data, '\n'), 0o600)
+	return last, true
 }
 
 // List returns all entries sorted by name.
@@ -144,7 +247,65 @@ func (s *Store) List() ([]Entry, error) {
 	return out, nil
 }
 
-// Get returns one entry. With no env it returns the host entry, and
+// Last reports the most recently installed entry in any place.
+// It is empty (ok=false) when ia has tracked nothing yet.
+func (s *Store) Last() (Entry, bool) {
+	list, err := s.List()
+	if err != nil || len(list) == 0 {
+		return Entry{}, false
+	}
+	newest := list[0]
+	for _, e := range list[1:] {
+		if e.InstalledAt.After(newest.InstalledAt) {
+			newest = e
+		}
+	}
+	return newest, true
+}
+
+// LockFile is the file that marks one running ia at a time.
+func (s *Store) LockFile() string { return s.path + ".lock" }
+
+// ---- one-run lock -----------------------------------------------
+// Two terminals running ia at once can overwrite each other's
+// list file. AcquireLock creates the lock file before a write
+// command runs and ReleaseLock removes it after. When a lock is
+// already there, ia refuses to start a write command.
+
+// ErrLocked says another ia is carrying out a job right now.
+type ErrLocked struct{ Path string }
+
+func (e *ErrLocked) Error() string {
+	return fmt.Sprintf("another ia job is running (lock file %s). Wait for it to finish, then run the same command again. If no ia job is running, delete that lock file by hand.", e.Path)
+}
+
+// AcquireLock creates this home's lock file. It returns a release
+// function the caller must call (defer it). A dry run never calls it.
+func (s *Store) AcquireLock() (func(), error) {
+	if err := os.MkdirAll(filepath.Dir(s.path), 0o700); err != nil {
+		return nil, err
+	}
+	f, err := os.OpenFile(s.LockFile(), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err != nil {
+		if os.IsExist(err) {
+			return nil, &ErrLocked{Path: s.LockFile()}
+		}
+		return nil, err
+	}
+	fmt.Fprintf(f, "%d\n", os.Getpid())
+	f.Close()
+	return func() { os.Remove(s.LockFile()) }, nil
+}
+
+// RemoveLock deletes a stale lock file. It is only for the user-facing
+// doctor fix and for tests; a caller must not remove another job's lock.
+func (s *Store) RemoveLock() error {
+	if err := os.Remove(s.LockFile()); err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	return nil
+}
+
 // falls back to any place when there is no host entry (old behaviour
 // for callers that only know the name).
 func (s *Store) Get(name string, env ...string) (Entry, bool) {

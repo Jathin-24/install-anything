@@ -20,6 +20,12 @@ func fixHint(plan *planner.Plan, err error) string {
 		out := strings.ToLower(se.Output)
 		step := se.Step.String()
 		switch {
+		case strings.Contains(out, "no such host") || strings.Contains(out, "network is unreachable") || strings.Contains(out, "temporary failure in name resolution"):
+			return "Fix hint: no internet or the network name lookup failed. Check your internet, then run the same command again. If you use a proxy, set HTTPS_PROXY and try again."
+		case strings.Contains(out, "proxy") && (strings.Contains(out, "407") || strings.Contains(out, "connect") || strings.Contains(out, "tunnel")):
+			return "Fix hint: your proxy blocked the download. Check HTTPS_PROXY, or try without the proxy, then run the same command again."
+		case strings.Contains(out, "i/o timeout") || strings.Contains(out, "tls handshake") || strings.Contains(out, "connection reset"):
+			return "Fix hint: the download was cut off or timed out. Check your internet, then run the same command again. ia retries network failures once."
 		case strings.Contains(out, "0x80072f8f") || strings.Contains(out, "ssl") || strings.Contains(out, "certificate"):
 			return "Fix hint: this looks like a network or certificate problem. Check your internet connection, then run the same command again."
 		case strings.Contains(out, "access is denied") || strings.Contains(out, "requires elevation") || strings.Contains(out, "administrator"):
@@ -46,6 +52,8 @@ func fixHint(plan *planner.Plan, err error) string {
 	}
 	msg := err.Error()
 	switch {
+	case strings.Contains(msg, "another ia") || strings.Contains(msg, "lock") && strings.Contains(msg, "ia"):
+		return "Fix hint: another ia is still running. Wait for it to finish, then run the same command again. If no ia is running, remove the lock file shown in the error and try again."
 	case strings.Contains(msg, "state file is corrupt"):
 		return "Fix hint: your ia list file is damaged. Run `ia doctor --fix-state` to save a copy and start clean, then run `ia status --adopt` to track tools again."
 	case strings.Contains(msg, "no WSL distro"):

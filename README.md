@@ -15,10 +15,12 @@ ia upgrade git            # upgrade one tool
 ia upgrade --all          # upgrade everything ia installed
 ia upgrade --self         # upgrade ia itself (checksum-verified)
 ia uninstall git
-ia setup                  # first-run check: OS, package manager, sudo, next steps
-ia doctor                 # check this machine and ia's own health
+ia undo                   # remove the last tool ia installed
+ia setup                  # first-run guide: what you have, what is missing, what to run next
+ia doctor                 # check this machine, ia's health, and its PATH
 ia doctor --json          # the same report as JSON, for bug reports and scripts
 ia doctor --fix-state     # repair a damaged list file (backs up the old one first)
+ia doctor --fix-path      # put ia's folder on PATH (Windows User PATH, or shell file on Mac/Linux)
 ia status                 # installed / not installed for every tool, host + WSL + Docker
 ia completion bash        # shell completion (bash, zsh, fish, powershell)
 ia scan --json            # what ia detects (OS, distro, WSL, package managers)
@@ -26,7 +28,9 @@ ia telemetry status       # optional install metrics are off by default
 ```
 
 Useful flags: `--dry-run` (show the plan only), `--yes` (skip the question),
-`--via brew` (force a package manager), `--preset-file my.json` (use your own preset).
+`--via brew` (force a package manager), `--preset-file my.json` (use your own preset),
+`--in wsl|docker` (install inside WSL or a Docker container), `--distro NAME` (pick a WSL distro by name, or set `IA_WSL_DISTRO`),
+`--refresh` (Docker only: delete the old `ia-<tool>` container and start fresh), `--no-retry` (network failures are retried once by default).
 
 ## Supported platforms
 
@@ -56,6 +60,8 @@ go install github.com/Jathin-24/install-anything/cmd/ia@latest
 ```
 The installers download a release binary and verify its SHA-256 against `checksums.txt`
 before installing anything. After that, `ia upgrade --self` keeps it current, like `pip install -U pip`.
+A DNS or proxy failure during download now gets a plain fix hint (check internet, check `HTTPS_PROXY`), and a network failure is retried once; use `--no-retry` to stop that.
+Set `IA_NO_UPDATE_CHECK=1` to stop the once-a-day "update available" note. On Windows the installer clears the downloaded-file flag after the checksum check; if Windows SmartScreen or antivirus still warns, check it names `ia.exe`, then choose Run anyway. On macOS, if Gatekeeper blocks ia, allow it in System Settings > Privacy & Security; ia never removes that warning for you.
 
 > The installers and `ia upgrade --self` read GitHub Releases, so they work only after you
 > publish a release (see "Publish a release" below).

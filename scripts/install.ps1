@@ -1,8 +1,11 @@
 # Install ia on native Windows (PowerShell 5.1+ or 7):
 #   irm https://raw.githubusercontent.com/Jathin-24/install-anything/main/scripts/install.ps1 | iex
 #
-# Optional environment variables: IA_VERSION, IA_REPO, IA_BIN_DIR, IA_BASE_URL
+# Optional environment variables: IA_VERSION, IA_REPO, IA_BIN_DIR, IA_BASE_URL, IA_NO_PATH
+# IA_NO_PATH=1 skips the PATH change (used by tests).
 $ErrorActionPreference = "Stop"
+# PowerShell 5.1's progress bar makes downloads very slow. Turn it off.
+$ProgressPreference = "SilentlyContinue"
 
 $repo    = if ($env:IA_REPO)    { $env:IA_REPO }    else { "Jathin-24/install-anything" }
 $version = if ($env:IA_VERSION) { $env:IA_VERSION } else { "latest" }
@@ -33,11 +36,19 @@ try {
 
   New-Item -ItemType Directory -Force -Path $binDir | Out-Null
   Move-Item -Force (Join-Path $tmp $asset) (Join-Path $binDir "ia.exe")
+  # Windows may show a SmartScreen or antivirus warning for a new program.
+  # The checksum above already proved this is the real file, so clear the
+  # downloaded-from-internet flag. If a warning still appears, check that
+  # it says ia.exe from this installer, then choose "Run anyway".
+  try { Unblock-File (Join-Path $binDir "ia.exe") -ErrorAction Stop } catch { }
   Write-Host "Installed: $(Join-Path $binDir 'ia.exe')"
 
   $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
-  if (($userPath -split ";") -notcontains $binDir) {
-    [Environment]::SetEnvironmentVariable("Path", "$userPath;$binDir", "User")
+  if ($env:IA_NO_PATH -eq "1") {
+    Write-Host "IA_NO_PATH=1: PATH left unchanged. Add $binDir to PATH yourself if you need it."
+  } elseif (($userPath -split ";") -notcontains $binDir) {
+    if ([string]::IsNullOrWhiteSpace($userPath)) { $newPath = $binDir } else { $newPath = "$userPath;$binDir" }
+    [Environment]::SetEnvironmentVariable("Path", $newPath, "User")
     Write-Host "Added $binDir to your user PATH. Open a NEW terminal to use 'ia'."
   }
   & (Join-Path $binDir "ia.exe") version

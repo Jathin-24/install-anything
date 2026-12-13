@@ -4,7 +4,10 @@ import (
 	"errors"
 	"flag"
 	"io"
+	"os"
 	"strings"
+
+	"github.com/Jathin-24/install-anything/internal/scanner"
 )
 
 func newFlagSet(name string) *flag.FlagSet {
@@ -63,6 +66,16 @@ type opFlags struct {
 	via   string
 	in    string
 	files stringList
+	// refresh tells Docker installs to remove the old ia-<tool>
+	// container first, so the tool lands on a clean, current image.
+	refresh bool
+	// noAutoRetry turns off the one automatic retry on a network failure.
+	noRetry bool
+	// retry is true unless --no-retry was given.
+	retry bool
+	// distro picks one WSL distro by name (for --in wsl). It is also read
+	// from the IA_WSL_DISTRO environment variable; the flag wins.
+	distro string
 }
 
 func (f *opFlags) bind(fs *flag.FlagSet) {
@@ -72,6 +85,53 @@ func (f *opFlags) bind(fs *flag.FlagSet) {
 	fs.StringVar(&f.via, "via", "", "")
 	fs.StringVar(&f.in, "in", "", "")
 	fs.Var(&f.files, "preset-file", "")
+	fs.BoolVar(&f.refresh, "refresh", false, "")
+	fs.BoolVar(&f.noRetry, "no-retry", false, "")
+	fs.StringVar(&f.distro, "distro", "", "")
+	f.retry = true
+}
+
+// finalize sets derived fields after flag parsing. It turns
+// --no-retry off (retry=false) and keeps the default on.
+func (f *opFlags) finalize() {
+	if f.noRetry {
+		f.retry = false
+	}
+}
+
+// distroName returns the WSL distro to use, from the flag or IA_WSL_DISTRO.
+func (f *opFlags) distroName() string {
+	if f.distro != "" {
+		return f.distro
+	}
+	return os.Getenv("IA_WSL_DISTRO")
+}
+
+// applyDistro rewrites info so the planner uses the named distro for --in wsl.
+// The named distro must be installed and must not be Docker Desktop's
+// hidden Linux. When it is valid, info.WSLDistro is set to it and
+// info.WSLManagers is rescanned by the caller (see rescanWSLManagers).
+// An unknown name returns a plain error listing the real distros.
+func applyDistro(info *scanner.Info, name string) error {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return nil
+	}
+	for _, d := range info.WSLDistros {
+		if strings.EqualFold(d, name) {
+			if strings.EqualFold(d, "docker-desktop") {
+				return &usageError{msg: "distro \"" + d + "\" is Docker Desktop's own hidden Linux and cannot install tools. Pick another distro from `wsl.exe --list -v`."}
+			}
+			info.WSLDistro = d
+			info.WSLManagers = nil // caller rescans for this distro
+			return nil
+		}
+	}
+	avail := "none"
+	if len(info.WSLDistros) > 0 {
+		avail = strings.Join(info.WSLDistros, ", ")
+	}
+	return &usageError{msg: "no WSL distro named \"" + name + "\" (installed: " + avail + "). Run `wsl.exe --list -v` to see them."}
 }
 
 // splitNameVersion turns "node@20" into ("node", "20").

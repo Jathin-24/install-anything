@@ -10,7 +10,7 @@ import (
 	"github.com/Jathin-24/install-anything/internal/state"
 )
 
-const usageUpgrade = "ia upgrade <preset>... | --all | --self [--check] [--force] [--yes] [--dry-run] [--in host|wsl|docker]"
+const usageUpgrade = "ia upgrade <preset>... | --all | --self [--check] [--force] [--yes] [--dry-run] [--in host|wsl|docker] [--distro NAME] [--no-retry]"
 
 // selfUpgrade is set by cmd_self.go (phase 7).
 var selfUpgrade func(ctx context.Context, a *App, check, force bool) error
@@ -41,6 +41,15 @@ func cmdUpgrade(ctx context.Context, a *App, args []string) error {
 		}
 		return selfUpgrade(ctx, a, check, force)
 	}
+	// Real upgrades take the one-run lock; a dry run or --check never does.
+	if !f.dry && !check {
+		release, err := a.acquireLock()
+		if err != nil {
+			return err
+		}
+		defer release()
+	}
+	f.finalize()
 	st := a.store()
 	names := pos
 	if all {
@@ -72,6 +81,11 @@ func cmdUpgrade(ctx context.Context, a *App, args []string) error {
 		return err
 	}
 	info := a.Scanner.Scan(ctx)
+	if f.in == "wsl" {
+		if err := a.applyDistroToInfo(ctx, &info, &f); err != nil {
+			return err
+		}
+	}
 	failures := 0
 	for _, n := range names {
 		argName, argEnv, _ := strings.Cut(n, "\x00")

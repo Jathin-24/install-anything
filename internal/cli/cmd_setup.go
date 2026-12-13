@@ -6,8 +6,19 @@ import (
 	"runtime"
 	"strings"
 
+	"github.com/Jathin-24/install-anything/internal/scanner"
 	"github.com/Jathin-24/install-anything/internal/version"
 )
+
+func dockerStateWord(info scanner.Info) string {
+	if !info.DockerAvailable {
+		return "not found"
+	}
+	if info.DockerRunning {
+		return "running, version " + info.DockerVersion
+	}
+	return "found but not running"
+}
 
 func init() {
 	register("setup", "Check the first-run requirements for this machine", cmdSetup)
@@ -74,6 +85,17 @@ func cmdSetup(ctx context.Context, a *App, args []string) error {
 	fmt.Fprintf(a.Out, "  ia info git                   see the plan for each platform\n")
 	fmt.Fprintf(a.Out, "  ia install git --dry-run      show the commands without running them\n")
 	fmt.Fprintf(a.Out, "  ia install git                install after you approve the plan\n")
+	fmt.Fprintf(a.Out, "  ia undo                       remove the last tool ia installed\n")
+	fmt.Fprintf(a.Out, "\nWhat the package managers are:\n")
+	fmt.Fprintf(a.Out, "  winget / choco / scoop        Windows app installers (ia picks one that works)\n")
+	fmt.Fprintf(a.Out, "  apt / dnf / pacman / zypper / apk  Linux app installers (one is built into your system)\n")
+	fmt.Fprintf(a.Out, "  brew                          macOS app installer (install it from https://brew.sh if missing)\n")
+	if info.OS == "windows" {
+		fmt.Fprintf(a.Out, "\nOptional extras:\n")
+		fmt.Fprintf(a.Out, "  WSL (Linux inside Windows): %s\n", orNone(info.WSLDistros))
+		fmt.Fprintf(a.Out, "  Docker: %s (ia install --in docker needs the engine running)\n", dockerStateWord(info))
+		fmt.Fprintf(a.Out, "  If ia is not found in a new terminal, run: ia doctor --fix-path\n")
+	}
 	if _, err := a.store().List(); err != nil {
 		fmt.Fprintf(a.Out, "\nThe state file cannot be read yet: %v\n", err)
 	}

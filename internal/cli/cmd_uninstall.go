@@ -8,7 +8,7 @@ import (
 	"github.com/Jathin-24/install-anything/internal/pkgmgr"
 )
 
-const usageUninstall = "ia uninstall <preset>... [--yes] [--dry-run] [--via <manager>] [--in host|wsl|docker]"
+const usageUninstall = "ia uninstall <preset>... [--yes] [--dry-run] [--via <manager>] [--in host|wsl|docker] [--distro NAME] [--no-retry]"
 
 func init() {
 	register("uninstall", "Remove tools (ia uninstall git)", cmdUninstall)
@@ -29,7 +29,20 @@ func cmdUninstall(ctx context.Context, a *App, args []string) error {
 	if err != nil {
 		return err
 	}
+	if !f.dry {
+		release, err := a.acquireLock()
+		if err != nil {
+			return err
+		}
+		defer release()
+	}
+	f.finalize()
 	info := a.Scanner.Scan(ctx)
+	if f.in == "wsl" {
+		if err := a.applyDistroToInfo(ctx, &info, &f); err != nil {
+			return err
+		}
+	}
 	st := a.store()
 	for _, n := range pos {
 		name, _ := splitNameVersion(n)

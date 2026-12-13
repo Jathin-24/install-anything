@@ -77,4 +77,7 @@ case ":$PATH:" in
 esac
 say ""
 "$BIN_DIR/ia" version
+if [ "$OS" = darwin ]; then
+  say "Note (macOS): if macOS says ia is blocked, open System Settings > Privacy & Security and allow ia, then run it again. ia never removes that warning for you."
+fi
 say "Try:  ia search   |   ia install git   |   ia upgrade --self"

@@ -214,6 +214,31 @@ func TestEnvWSLAndDockerPlans(t *testing.T) {
 	}
 }
 
+func TestDockerRefreshRemovesOldContainerFirst(t *testing.T) {
+	win := scanner.Info{OS: "windows", Arch: "amd64", Managers: []string{"winget"}, DockerAvailable: true, DockerRunning: true}
+	plan, err := Build(Request{Preset: load(t, "git"), Op: pkgmgr.Install, Env: "docker", Refresh: true}, win, scanner.Detection{Container: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := argvs(plan)
+	if len(got) < 3 || got[0][0] != "docker" || got[0][1] != "rm" {
+		t.Fatalf("first step must remove the old container: %v", got)
+	}
+	if got[1][0] != "docker" || got[1][1] != "run" {
+		t.Fatalf("second step must create a fresh container: %v", got)
+	}
+	// Without refresh, an existing container is reused (no run step).
+	plan2, err := Build(Request{Preset: load(t, "git"), Op: pkgmgr.Install, Env: "docker"}, win, scanner.Detection{Container: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, argv := range argvs(plan2) {
+		if len(argv) > 1 && argv[1] == "run" {
+			t.Fatalf("reuse plan must not run a container: %v", argvs(plan2))
+		}
+	}
+}
+
 func TestVersionMatchesAndQuote(t *testing.T) {
 	for _, tt := range []struct {
 		have, want string

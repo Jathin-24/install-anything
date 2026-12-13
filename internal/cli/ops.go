@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -100,7 +101,7 @@ func (a *App) lookup(reg *preset.Registry, name string) (*preset.Preset, error) 
 
 // planForEnv builds a plan for one preset in one environment.
 func (a *App) planForEnv(ctx context.Context, op pkgmgr.Op, p *preset.Preset, version, via, env string, info scanner.Info) (*planner.Plan, error) {
-	return planner.Build(planner.Request{Preset: p, Op: op, Version: version, Via: via, Env: env}, info, a.detectForEnv(ctx, p, info, env))
+	return planner.Build(planner.Request{Preset: p, Op: op, Version: version, Via: via, Env: env, Refresh: currentRefresh}, info, a.detectForEnv(ctx, p, info, env))
 }
 
 // runOpForEnv plans and executes one operation on one preset in one environment.
@@ -109,11 +110,46 @@ func (a *App) runOpForEnv(ctx context.Context, op pkgmgr.Op, p *preset.Preset, v
 	if err != nil {
 		return executor.OutcomeFailed, nil, err
 	}
+	f.finalize()
 	outcome, err := executor.Execute(ctx, plan, a.Runner, executor.Options{DryRun: f.dry, Yes: f.yes, In: a.In, Out: a.Out, Err: a.Err, Log: a.logger(), Advisor: a.Advisor})
 	if err != nil {
+		// One automatic resume: a busy mirror or a dropped connection often
+		// passes on a second try. Only steps that look like a network
+		// problem are retried; a wrong package name stays wrong.
+		if f.retry && isRetryable(plan, err) {
+			fmt.Fprintf(a.Out, "That failed once. I will try one more time...\n")
+			outcome2, err2 := executor.Execute(ctx, plan, a.Runner, executor.Options{DryRun: f.dry, Yes: true, In: a.In, Out: a.Out, Err: a.Err, Log: a.logger(), Advisor: a.Advisor})
+			if err2 == nil {
+				fmt.Fprintf(a.Out, "Second try worked.\n")
+				return outcome2, plan, nil
+			}
+			fmt.Fprintf(a.Err, "Second try also failed.\n")
+			err = err2
+		}
 		a.printFixHint(plan, err)
 	}
 	return outcome, plan, err
+}
+
+// currentRefresh carries --refresh into the planner for this process.
+// It is set by commands that parse --refresh; tests set it directly.
+var currentRefresh bool
+
+// isRetryable reports whether a failed step looks like a network
+// problem (dropped connection, timeout, busy mirror) rather than a
+// real mistake such as a wrong package name.
+func isRetryable(plan *planner.Plan, err error) bool {
+	var se *executor.StepError
+	if !errors.As(err, &se) {
+		return false
+	}
+	out := strings.ToLower(se.Output)
+	for _, bad := range []string{"lock", "temporarily unavailable", "timed out", "timeout", "connection reset", "connection refused", "temporary failure", "try again", "eof"} {
+		if strings.Contains(out, bad) {
+			return true
+		}
+	}
+	return false
 }
 
 // runOp plans and executes one operation on one preset.

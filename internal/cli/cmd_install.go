@@ -11,7 +11,7 @@ import (
 	"github.com/Jathin-24/install-anything/internal/state"
 )
 
-const usageInstall = "ia install <preset>[@version]... [--yes] [--dry-run] [--via <manager>] [--in host|wsl|docker] [--preset-file <file>]"
+const usageInstall = "ia install <preset>[@version]... [--yes] [--dry-run] [--via <manager>] [--in host|wsl|docker] [--distro NAME] [--refresh] [--no-retry] [--preset-file <file>]"
 
 func init() {
 	register("install", "Install one or more tools (ia install git node@20)", cmdInstall)
@@ -36,8 +36,37 @@ func cmdInstall(ctx context.Context, a *App, args []string) error {
 	if err != nil {
 		return err
 	}
+	// One job at a time for real installs; a dry run never locks.
+	if !f.dry {
+		release, err := a.acquireLock()
+		if err != nil {
+			return err
+		}
+		defer release()
+	}
+	f.finalize()
+	currentRefresh = f.refresh
+	if f.in == "wsl" {
+		if d := strings.TrimSpace(f.distroName()); d != "" {
+			// validated below after Scan
+			_ = d
+		}
+	}
 	info := a.Scanner.Scan(ctx)
-	for _, arg := range pos {
+	if f.in == "wsl" {
+		if err := a.applyDistroToInfo(ctx, &info, &f); err != nil {
+			return err
+		}
+	}
+	// Resume: tools before a failure are already recorded (done ones stay
+	// done), so re-running the same command skips them fast instead of
+	// starting from zero. We tell the user that plainly.
+	defer func() { currentRefresh = false }()
+	for i, arg := range pos {
+		if i > 0 {
+			fmt.Fprintf(a.Out, "\n--- %d/%d ---\n", i+1, len(pos))
+		}
+
 		name, ver := splitNameVersion(arg)
 		if strings.HasPrefix(name, "gh:") && ver != "" {
 			return usagef("version pins for GitHub project aliases are not supported yet; install the mapped preset with its supported package-manager version")
@@ -48,6 +77,9 @@ func cmdInstall(ctx context.Context, a *App, args []string) error {
 		}
 		outcome, plan, err := a.runOp(ctx, pkgmgr.Install, p, ver, f.via, &f, info)
 		if err != nil {
+			// Resume: tools before this one are already recorded, so running
+			// the same command again skips them fast. Say that plainly.
+			fmt.Fprintf(a.Err, "Stopped at %s. Tools already done stay done. Fix the error above, then run this again to resume: ia install %s\n", p.Name, strings.Join(pos, " "))
 			return err
 		}
 		if outcome == executor.OutcomeSkipped {
@@ -117,5 +149,11 @@ func (a *App) record(p *preset.Preset, version, manager string) {
 func (a *App) recordEnv(p *preset.Preset, version, manager, env string) {
 	if err := a.store().Record(state.Entry{Name: p.Name, Version: version, Manager: manager, Env: env}); err != nil {
 		fmt.Fprintf(a.Err, "warning: could not record %s in the state file: %v\n", p.Name, err)
+		return
+	}
+	// History powers `ia undo`. A failure here only warns; the tool
+	// is installed either way.
+	if err := a.store().AppendHistory(state.HistoryEntry{Name: p.Name, Version: version, Manager: manager, Env: env}); err != nil {
+		fmt.Fprintf(a.Err, "warning: could not save undo history for %s: %v\n", p.Name, err)
 	}
 }

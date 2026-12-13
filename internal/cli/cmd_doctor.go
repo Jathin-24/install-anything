@@ -50,8 +50,12 @@ func cmdDoctor(ctx context.Context, a *App, args []string) error {
 	fs := newFlagSet("doctor")
 	asJSON := fs.Bool("json", false, "")
 	fixState := fs.Bool("fix-state", false, "")
-	if _, err := parse(fs, args, "ia doctor [--json] [--fix-state]"); err != nil {
+	fixPATH := fs.Bool("fix-path", false, "")
+	if _, err := parse(fs, args, "ia doctor [--json] [--fix-state] [--fix-path]"); err != nil {
 		return err
+	}
+	if *fixPATH {
+		return fixPath(a.Out)
 	}
 	if *fixState {
 		st := a.store()
@@ -145,6 +149,9 @@ func cmdDoctor(ctx context.Context, a *App, args []string) error {
 		report("fail", "state: "+err.Error())
 	} else {
 		report("ok", "state file is readable")
+	}
+	for _, p := range pathProblems() {
+		report("warn", "path: "+p)
 	}
 
 	if *asJSON {

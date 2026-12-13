@@ -53,3 +53,64 @@ jobs:
         with:
           go-version: "1.25"
       - run: tests/e2e/docker-e2e.sh
+
+  # Clean-machine install test: run the one-line installer in an empty
+  # temp folder, then check ia works with a fresh, empty home.
+  clean-install-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.25"
+      - name: Build a local release folder
+        shell: bash
+        run: |
+          mkdir -p dist
+          GOOS=windows GOARCH=amd64 go build -o dist/ia_windows_amd64.exe ./cmd/ia
+          (cd dist && sha256sum ia_windows_amd64.exe > checksums.txt)
+          cp scripts/install.ps1 dist/
+      - name: Run installer in a clean temp folder
+        shell: powershell
+        run: |
+          $tmp = Join-Path $env:RUNNER_TEMP "ia-clean"
+          $env:IA_BIN_DIR = Join-Path $tmp "bin"
+          $env:IA_HOME = Join-Path $tmp "home"
+          $env:IA_BASE_URL = "$PWD/dist"
+          $env:IA_NO_PATH = "1"
+          & "$PWD/dist/install.ps1"
+          $ia = Join-Path $tmp "bin\\ia.exe"
+          & $ia version
+          & $ia doctor
+          & $ia list
+          & $ia status
+
+  clean-install-unix:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.25"
+      - name: Build a local release folder
+        shell: bash
+        run: |
+          mkdir -p dist
+          if [ "$RUNNER_OS" = macOS ]; then OS=darwin; else OS=linux; fi
+          GOOS=$OS GOARCH=amd64 go build -o "dist/ia_${OS}_amd64" ./cmd/ia
+          (cd dist && sha256sum "ia_${OS}_amd64" > checksums.txt 2>/dev/null || shasum -a 256 "ia_${OS}_amd64" > checksums.txt)
+      - name: Run installer in a clean temp folder
+        shell: bash
+        run: |
+          export IA_BIN_DIR="$RUNNER_TEMP/ia-clean/bin"
+          export IA_HOME="$RUNNER_TEMP/ia-clean/home"
+          export IA_BASE_URL="$PWD/dist"
+          sh scripts/install.sh
+          "$IA_BIN_DIR/ia" version
+          "$IA_BIN_DIR/ia" doctor
+          "$IA_BIN_DIR/ia" list
+          "$IA_BIN_DIR/ia" status

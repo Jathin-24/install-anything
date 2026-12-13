@@ -273,6 +273,13 @@ func isInternalWSLDistro(name string) bool {
 	return strings.EqualFold(name, "docker-desktop")
 }
 
+// ScanWSLManagers exposes the WSL manager scan for a named distro.
+// It is used after the user picks a distro with --distro, so the
+// planner sees that distro's managers, not the default one's.
+func (s *Scanner) ScanWSLManagers(ctx context.Context, distro string) []string {
+	return s.scanWSLManagers(ctx, distro)
+}
+
 // scanWSLManagers checks which Linux package managers exist inside the
 // chosen WSL distro, by running `command -v` there.
 func (s *Scanner) scanWSLManagers(ctx context.Context, distro string) []string {
