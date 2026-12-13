@@ -9,3 +9,7 @@ func lookPathIAImpl() (string, error) {
 }
 
 func userPathWindows() string { return "" }
+
+func fixPathWindows(dirs []string, out interface{ Write([]byte) (int, error) }) error {
+	return fixPathUnix(dirs, out)
+}
