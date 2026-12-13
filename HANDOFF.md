@@ -102,23 +102,22 @@ headers, including a content security policy.
 | CI macOS job | Read the cause of the "missing LC_UUID" crash: Go 1.22 does not emit `LC_UUID`, macOS 26 refuses the binary. Workflows now use Go 1.25. |
 | CI distro job | The six Docker runs failed with "jq still installed" after `ia uninstall jq`. Cause: the shell caches the deleted `jq` path, and `command -v` returned the stale path. The test now runs `jq --version` in a subshell and clears the cache; the product never had this bug. |
 
-### Owner steps still open (blocking the waitlist and admin)
+### Owner steps still open (blocking a real mail test)
 
-1. Add `SUPABASE_ANON_KEY` (Supabase → Settings → API) and `BREVO_API_KEY`
-   (Brevo key with Transactional email → **All**, not "Restricted" with no
-   permissions):
-   ```sh
-   cd web
-   vercel env add SUPABASE_ANON_KEY production
-   vercel env add BREVO_API_KEY production
-   ```
-2. Create the admin user `23jr1a05a4@gmail.com` in Supabase Auth, turn public
-   signup off, and verify the same address as a sender in Brevo.
-3. Redeploy so the functions read the new values:
-   ```sh
-   cd web && vercel --prod --yes
-   ```
-4. One real test: join the waitlist, open the confirmation mail, check the row
+Done by the owner on 2026-12-13: `SUPABASE_ANON_KEY` and `BREVO_API_KEY` added
+to Vercel production, the admin user `23jr1a05a4@gmail.com` created in Supabase
+Auth and confirmed, public signup turned off, site redeployed. Checked after
+the redeploy: `POST /api/admin/login` with no body returns HTTP 400 (it passes
+the setup check), and `POST /api/waitlist` with no bot token returns HTTP 400,
+not the 503 “Confirmation email is not configured yet”. So both keys are read
+by the live functions. A wrong Brevo key would still pass this check and fail
+only when mail is sent.
+
+Still open:
+
+1. Confirm the sender address `23jr1a05a4@gmail.com` is verified in Brevo
+   (Senders → the address, or verify a domain).
+2. One real test: join the waitlist, open the confirmation mail, check the row
    in `/admin`, press **Send test**, send one real message, press send again and
    confirm zero claims. Then remove the test rows.
 
@@ -139,11 +138,11 @@ Production Supabase has all three migrations applied: every column of
 These need the owner. Everything else that can be done without a secret,
 an account or a paid plan is done.
 
-1. **The waitlist cannot send mail yet (owner steps).** `BREVO_API_KEY` and
-   `SUPABASE_ANON_KEY` are not in Vercel, the admin user is not created, and the
-   sender is not verified in Brevo. The steps are in section 3.
-2. **A real mail test cannot run without them.** Join, confirm, press **Send
-   test**, send one real message. Only the owner can do this.
+1. **A real mail test is still open (owner step).** The keys are in Vercel, the
+   admin user exists and is confirmed, and the site is redeployed (section 3).
+   What no check has proved: the Brevo key is valid, the sender is verified in
+   Brevo, and a real message reaches an inbox. Join, confirm, press **Send
+   test**, then send one real message. Only the owner can do this.
 3. **The requested list is empty.** The page and `GET /api/repository-requests`
    are live and return `{"requests":[]}`. A row appears only after a real
    community request, which needs working Brevo and Turnstile settings.
