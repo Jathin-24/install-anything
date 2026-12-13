@@ -4,7 +4,11 @@
 *.exe
 *.test
 *.out
+
 # editor / OS
 .idea/
 .vscode/
 .DS_Store
+
+# screenshots and local previews
+/preview-*.png

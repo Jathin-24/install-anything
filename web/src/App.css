@@ -66,11 +66,19 @@
 }
 
 .github-link {
-  color: var(--ink);
-  font-size: 13px;
-  font-weight: 650;
+  color: var(--faint);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  opacity: 0.65;
   white-space: nowrap;
+  transition: opacity 160ms ease, color 160ms ease;
 }
+
+.github-link:hover { opacity: 1; color: var(--muted); }
+
+/* Easter-egg GitHub link: quiet in the header, full only on hover.
+   The footer Contribute link stays normal for people who look for it. */
 
 .hero-shell {
   position: relative;
