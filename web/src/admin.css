@@ -79,3 +79,7 @@
   .admin-heading { flex-direction: column; }
   .admin-topbar { flex-wrap: wrap; }
 }
+
+.admin-notice { margin: 0 0 10px; padding: 9px 12px; border: 1px solid #a78bfa4d; border-radius: 8px; color: #ddd6fe; background: #a78bfa14; font-size: 12px; }
+.admin-topbar-actions button:disabled { opacity: 0.5; cursor: not-allowed; }
+.admin-remove { padding: 5px 10px; font-size: 11px; }

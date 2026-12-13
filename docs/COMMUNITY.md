@@ -143,19 +143,27 @@ Supabase access token server-side and checks the `ADMIN_EMAILS` allowlist. A cli
 1. In Supabase Dashboard → Authentication → Users, create the admin user with the same address you put in
    `ADMIN_EMAILS`. Do not enable public signup.
 2. In Authentication → Providers → Email, turn off "Allow new users to sign up". Keep email confirmations on.
-3. Create a free Brevo account, verify one sender address, and create an API key. Brevo rejects sends from an
+3. Run the later migration `web/supabase/migrations/20260301000000_waitlist_double_opt_in.sql` too. It adds the
+   confirmation and unsubscribe tokens, and it makes the claim function return confirmed rows only.
+4. Create a free Brevo account, verify one sender address, and create an API key. Brevo rejects sends from an
    unverified sender. Put the verified address in `WAITLIST_FROM_EMAIL`.
-4. Optional but recommended: add the free Brevo SMTP relay (`smtp-relay.brevo.com`, port 587, SMTP user and SMTP
+5. Optional but recommended: add the free Brevo SMTP relay (`smtp-relay.brevo.com`, port 587, SMTP user and SMTP
    key) under Supabase → Authentication → Emails → SMTP Settings. Supabase's built-in email sender only reaches
    your own team addresses and allows 2 messages per hour, so it cannot deliver real sign-in mail at launch.
-5. Set `SUPABASE_ANON_KEY`, `ADMIN_EMAILS`, `BREVO_API_KEY`, `WAITLIST_FROM_EMAIL`, and optionally
+6. Set `SUPABASE_ANON_KEY`, `ADMIN_EMAILS`, `BREVO_API_KEY`, `WAITLIST_FROM_EMAIL`, and optionally
    `WAITLIST_FROM_NAME` in Vercel, then redeploy.
-6. Open `/admin`, sign in, and confirm the waitlist loads. Do not send a real campaign until you mean to.
+7. Open `/admin`, sign in, and confirm the waitlist loads. Press **Send test** to mail your own admin address.
+   Do not send a real campaign until you mean to.
 
 ### Sending the launch email
 
 - Write an optional subject and message, tick the confirmation box, and press **Send launch email**. Nothing is sent
   on deploy or automatically.
+- A visitor joins with one confirmation email. Only a row with `confirmed_at` set and `unsubscribed_at` empty is
+  ever claimed, so an address that never confirms receives no launch mail.
+- Every message carries a one-click unsubscribe link (`/api/unsubscribe?token=...`). The console also shows the
+  count sent today, because the free Brevo plan stops at 300 per day.
+- **Export CSV** downloads confirmed rows. **Remove** deletes one row after a confirmation prompt.
 - The server claims a batch of consented recipients with `claim_waitlist_announcement` (`for update skip locked`),
   sends one Brevo message per recipient, then records the result with `finish_waitlist_announcement`.
 - A recipient is marked `sent` only after a successful provider response, and is never claimed again. A failed send

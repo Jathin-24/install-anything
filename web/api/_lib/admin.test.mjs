@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import announce from '../admin/announce.ts'
+import exportCsv from '../admin/export.ts'
+import removeRow from '../admin/remove.ts'
+import testEmail from '../admin/test.ts'
+import confirm from '../confirm.ts'
+import unsubscribe from '../unsubscribe.ts'
 import login from '../admin/login.ts'
 import session from '../admin/session.ts'
 import waitlistAdmin from '../admin/waitlist.ts'
@@ -20,7 +25,9 @@ function responseMock() {
     json(value) {
       this.body = value
     },
-    end() {},
+    end(chunk) {
+      this.body = chunk
+    },
     setHeader(name, value) {
       headers[name] = value
     },
@@ -94,6 +101,10 @@ function configure(t, {
       return new Response(null, { status: 204 })
     }
     if (url.includes('/rest/v1/waitlist_submissions')) {
+      if (init.method === 'PATCH') {
+        return Response.json(/token=eq\.[a-f0-9]{64}/.test(url) ? [{ id: 'row-1' }] : [])
+      }
+      if (init.method === 'DELETE') return Response.json([{ id: 'row-1' }])
       calls.listUrls.push(url)
       return new Response(JSON.stringify(entries), {
         status: 200,
@@ -200,9 +211,9 @@ test('admin waitlist requires a session and returns a paginated list', async (t)
   assert.equal(response.body.total, 60)
   assert.equal(response.body.hasMore, true)
   assert.equal(response.body.entries.length, 2)
-  assert.equal(calls.listUrls.length, 1)
   assert.equal(calls.listUrls[0].includes('offset=25'), true)
   assert.equal(calls.listUrls[0].includes('limit=25'), true)
+  assert.equal(calls.listUrls.some((url) => url.includes('announcement_sent_at=gte.')), true)
 })
 
 test('admin waitlist rejects an unsafe page value', async (t) => {
@@ -311,4 +322,83 @@ test('announcement reports a waitlist service failure without sending', async (t
   assert.equal(response.code, 502)
   assert.equal(response.body.sent, 0)
   assert.equal(calls.emails.length, 0)
+})
+
+test('waitlist export requires a session and escapes formula cells', async (t) => {
+  const entries = [{
+    email: '=cmd|calc',
+    name: 'Ada',
+    role: 'student',
+    confirmed_at: '2026-01-02T00:00:00Z',
+    announcement_status: 'pending',
+    announcement_sent_at: null,
+  }]
+  configure(t, { entries })
+
+  const anonymous = responseMock()
+  await exportCsv(requestMock(), anonymous)
+  assert.equal(anonymous.code, 401)
+
+  const response = responseMock()
+  await exportCsv(requestMock({ authorization: `Bearer ${'x'.repeat(40)}` }), response)
+  assert.equal(response.code, 200)
+  assert.equal(String(response.body).startsWith('email,name,role'), true)
+  assert.equal(String(response.body).includes(`"'=cmd|calc"`), true)
+})
+
+test('waitlist removal needs confirmation and a valid id', async (t) => {
+  configure(t)
+  const authorization = `Bearer ${'x'.repeat(40)}`
+  const unconfirmed = responseMock()
+  await removeRow(requestMock({ authorization, body: { id: '11111111-1111-1111-1111-111111111111' } }), unconfirmed)
+  assert.equal(unconfirmed.code, 400)
+
+  const badId = responseMock()
+  await removeRow(requestMock({ authorization, body: { id: 'not-a-uuid', confirmation: 'remove' } }), badId)
+  assert.equal(badId.code, 400)
+
+  const response = responseMock()
+  await removeRow(requestMock({ authorization, body: { id: '11111111-1111-1111-1111-111111111111', confirmation: 'remove' } }), response)
+  assert.equal(response.code, 200)
+  assert.deepEqual(response.body, { removed: 1 })
+})
+
+test('test email refuses an address outside the admin allowlist', async (t) => {
+  const calls = configure(t)
+  const authorization = `Bearer ${'x'.repeat(40)}`
+
+  const bad = responseMock()
+  await testEmail(requestMock({ authorization, body: { to: 'stranger@example.org' } }), bad)
+  assert.equal(bad.code, 400)
+  assert.equal(calls.emails.length, 0)
+
+  const good = responseMock()
+  await testEmail(requestMock({ authorization, body: {} }), good)
+  assert.equal(good.code, 200)
+  assert.equal(calls.emails.length, 1)
+  assert.deepEqual(calls.emails[0].to, [{ email: adminEmail }])
+})
+
+test('confirmation link marks the row and rejects a bad token', async (t) => {
+  configure(t)
+  const bad = responseMock()
+  await confirm(requestMock({ url: '/api/confirm?token=abc' }), bad)
+  assert.equal(bad.code, 400)
+
+  const good = responseMock()
+  await confirm(requestMock({ url: `/api/confirm?token=${'a'.repeat(64)}` }), good)
+  assert.equal(good.code, 200)
+  assert.equal(String(good.body).includes('You are on the list'), true)
+})
+
+test('unsubscribe link clears the row and rejects a bad token', async (t) => {
+  configure(t)
+  const bad = responseMock()
+  await unsubscribe(requestMock({ url: '/api/unsubscribe?token=abc' }), bad)
+  assert.equal(bad.code, 400)
+
+  const good = responseMock()
+  await unsubscribe(requestMock({ url: `/api/unsubscribe?token=${'b'.repeat(64)}` }), good)
+  assert.equal(good.code, 200)
+  assert.equal(String(good.body).includes('nsubscribed'), true)
 })

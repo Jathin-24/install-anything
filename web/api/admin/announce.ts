@@ -6,6 +6,7 @@ import {
   supabaseEndpoint,
   supabaseRequest,
 } from '../_lib/admin.ts'
+import { sendEmail } from '../_lib/email.ts'
 import { logBackendFailure, readJsonBody, reply, requirePost } from '../_lib/http.ts'
 
 const BATCH_SIZE = 10
@@ -16,36 +17,30 @@ const DEFAULT_MESSAGE = [
   '',
   'Install Anything is getting ready for launch. The reviewed catalog, project workspaces and local preset drafting are online.',
   '',
-  'You receive this one message because you joined the launch waitlist and agreed to launch updates. Reply to this address to ask for deletion.',
+  'You receive this one message because you confirmed your address on the launch waitlist and agreed to launch updates.',
+  'Use the unsubscribe link in this message, or reply to this address, to ask for deletion.',
   '',
   '- The Install Anything maintainer',
 ].join('\n')
 
-type Recipient = { id: string; email: string }
+type Recipient = { id: string; email: string; unsubscribe_token?: string | null }
 type SendResult = { id: string; email: string; ok: boolean; error?: string }
 
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;')
-}
-
-function emailBody(message: string): string {
+function emailBody(message: string, unsubscribeUrl: string | null): string {
   const site = process.env.PUBLIC_SITE_ORIGIN
   const footer = [
     '---',
-    'You receive this message because you joined the Install Anything launch waitlist and agreed to launch updates.',
-    'Reply to this email to ask for deletion.',
+    'You receive this message because you confirmed your address on the Install Anything launch waitlist and agreed to launch updates.',
+    unsubscribeUrl ? `Unsubscribe: ${unsubscribeUrl}` : 'Reply to this email to ask for deletion.',
     ...(site ? [`Website: ${site}`] : []),
   ].join('\n')
   return `${message}\n\n${footer}`
 }
 
-function escapeHtmlBody(value: string): string {
-  return escapeHtml(value).replace(/\n/g, '<br>')
+export function unsubscribeLink(token: string | null | undefined): string | null {
+  const site = process.env.PUBLIC_SITE_ORIGIN
+  if (!site || !token || !/^[a-f0-9]{32,64}$/.test(token)) return null
+  return `${site.replace(/\/$/, '')}/api/unsubscribe?token=${token}`
 }
 
 async function claimRecipients(exclude: string[]): Promise<Recipient[]> {
@@ -57,13 +52,17 @@ async function claimRecipients(exclude: string[]): Promise<Recipient[]> {
   const rows: unknown = await upstream.json()
   if (!Array.isArray(rows)) throw new Error('Announcement claim returned an invalid response')
   return rows
-    .filter((row): row is { id: string; email: string } => (
+    .filter((row): row is Recipient => (
       row !== null &&
       typeof row === 'object' &&
       typeof (row as { id?: unknown }).id === 'string' &&
       typeof (row as { email?: unknown }).email === 'string'
     ))
-    .map((row) => ({ id: row.id, email: row.email }))
+    .map((row) => ({
+      id: row.id,
+      email: row.email,
+      unsubscribe_token: typeof row.unsubscribe_token === 'string' ? row.unsubscribe_token : null,
+    }))
 }
 
 async function finishRecipient(id: string, error: string | null): Promise<void> {
@@ -72,48 +71,6 @@ async function finishRecipient(id: string, error: string | null): Promise<void> 
     body: { p_id: id, p_success: error === null, p_error: error },
   })
   if (!upstream.ok) throw new Error(`Announcement update returned HTTP ${upstream.status}`)
-}
-
-/** Accept "Name <address>" or a plain address and return the bare address. */
-function senderAddress(value: string): string {
-  const match = /<([^<>]+)>/.exec(value)
-  return (match ? match[1] : value).trim()
-}
-
-async function sendEmail(recipient: Recipient, subject: string, text: string): Promise<void> {
-  const apiKey = process.env.BREVO_API_KEY
-  const from = process.env.WAITLIST_FROM_EMAIL
-  const fromName = process.env.WAITLIST_FROM_NAME ?? 'Install Anything'
-  if (!apiKey || !from) throw new Error('Email delivery is not configured')
-  const upstream = await fetch('https://api.brevo.com/v3/smtp/email', {
-    method: 'POST',
-    headers: {
-      'api-key': apiKey,
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      sender: { email: senderAddress(from), name: fromName },
-      to: [{ email: recipient.email }],
-      subject,
-      textContent: text,
-      htmlContent: `<div style="font-family:system-ui,sans-serif;line-height:1.6">${escapeHtmlBody(text)}</div>`,
-    }),
-    signal: AbortSignal.timeout(10000),
-  })
-  if (!upstream.ok) {
-    let detail = `Email provider returned HTTP ${upstream.status}`
-    try {
-      const payload: unknown = await upstream.json()
-      const message = payload !== null && typeof payload === 'object'
-        ? (payload as { message?: unknown }).message
-        : null
-      if (typeof message === 'string' && message) detail = `${detail}: ${message.slice(0, 120)}`
-    } catch {
-      // Keep the status-only message.
-    }
-    throw new Error(detail)
-  }
 }
 
 export default async function handler(request: APIRequest, response: APIResponse): Promise<void> {
@@ -147,7 +104,6 @@ export default async function handler(request: APIRequest, response: APIResponse
     return
   }
 
-  const text = emailBody(message)
   const attempted = new Set<string>()
   const failed: SendResult[] = []
   let claimed = 0
@@ -165,9 +121,10 @@ export default async function handler(request: APIRequest, response: APIResponse
       for (const recipient of recipients) {
         claimed += 1
         attempted.add(recipient.id)
+        const text = emailBody(message, unsubscribeLink(recipient.unsubscribe_token))
         let deliveryError: string | null = null
         try {
-          await sendEmail(recipient, subject, text)
+          await sendEmail(recipient.email, subject, text)
         } catch (error) {
           deliveryError = error instanceof Error ? error.message : 'Email delivery failed'
           failed.push({ id: recipient.id, email: recipient.email, ok: false, error: deliveryError })

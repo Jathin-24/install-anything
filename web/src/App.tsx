@@ -76,12 +76,26 @@ function operatingSystemsForMethod(method: Method): OperatingSystem[] {
   return method.os ? supported.filter((os) => method.os?.includes(os)) : supported
 }
 
+type Tab = 'discover' | 'workspace' | 'author' | 'community'
+
+function initialTab(): Tab {
+  const hash = window.location.hash.slice(1)
+  return hash === 'community' || hash === 'workspace' || hash === 'author' ? hash : 'discover'
+}
+
+function detectedInstallTarget(): InstallTarget['id'] {
+  const agent = navigator.userAgent
+  if (/Windows/i.test(agent)) return 'windows'
+  if (/Mac OS X|Macintosh/i.test(agent)) return 'darwin'
+  return 'linux'
+}
+
 function App() {
   const [presets, setPresets] = useState<Preset[]>([])
   const [catalog, setCatalog] = useState<Catalog | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
-  const [activeTab, setActiveTab] = useState<'discover' | 'workspace' | 'author' | 'community'>('discover')
+  const [activeTab, setActiveTab] = useState<Tab>(initialTab)
   const [query, setQuery] = useState('')
   const [osFilter, setOsFilter] = useState<OperatingSystem | 'all'>('all')
   const [workspaceName, setWorkspaceName] = useState('student-toolkit')
@@ -92,7 +106,7 @@ function App() {
   const [binary, setBinary] = useState('')
   const [methods, setMethods] = useState([{ manager: 'winget', packages: '' }])
   const [notice, setNotice] = useState('')
-  const [installTarget, setInstallTarget] = useState<InstallTarget['id']>('linux')
+  const [installTarget, setInstallTarget] = useState<InstallTarget['id']>(() => detectedInstallTarget())
 
   useEffect(() => {
     let active = true
@@ -110,6 +124,17 @@ function App() {
         if (!active) return
         setPresets(loadedPresets)
         setCatalog(loadedCatalog)
+        const requested = new URLSearchParams(window.location.search).get('tools')
+        if (requested) {
+          const names = requested.split(',').map((item) => item.trim().toLowerCase()).filter(Boolean)
+          const valid = names.filter((name, index) => (
+            names.indexOf(name) === index && loadedPresets.some((preset) => preset.name === name)
+          )).slice(0, 50)
+          if (valid.length) {
+            setWorkspaceTools(valid.map((name) => ({ name })))
+            setActiveTab('workspace')
+          }
+        }
       })
       .catch((error: unknown) => {
         if (active) setLoadError(error instanceof Error ? error.message : 'Catalog loading failed.')
@@ -246,6 +271,7 @@ function App() {
 
   return (
     <div className="app-shell">
+      <a className="skip-link" href="#main-content">Skip to content</a>
       <div className="hero-shell">
       <header className="topbar">
         <a className="brand" href="#" aria-label="Install Anything home">
@@ -302,7 +328,7 @@ function App() {
         </section>
       </div>
 
-      <main>
+      <main id="main-content">
         <div className="trust-strip">
           <span><b>01</b> Reviewed catalog</span>
           <span><b>02</b> Local installation</span>
@@ -310,7 +336,7 @@ function App() {
           <span><b>04</b> Your workspace, your file</span>
         </div>
 
-        {notice && <div className="notice" role="status">{notice}<button onClick={() => setNotice('')} aria-label="Dismiss notification">×</button></div>}
+        {notice && <div className="notice" role="status" aria-live="polite">{notice}<button onClick={() => setNotice('')} aria-label="Dismiss notification">×</button></div>}
 
         {activeTab === 'discover' && (
           <section className="content-section" id="discover">
@@ -369,7 +395,7 @@ function App() {
                     <article className="recipe-card" key={preset.name}>
                       <div className="card-top">
                         <div className={`tool-icon icon-${preset.name.slice(0, 1)}`}>{preset.name.slice(0, 1).toUpperCase()}</div>
-                        <div className="card-title"><h3>{preset.name}</h3><span>{repo ? 'REVIEWED REPOSITORY' : 'BUILT-IN PRESET'}</span></div>
+                        <div className="card-title"><h3><a href={`/tools/${preset.name}`}>{preset.name}</a></h3><span>{repo ? 'REVIEWED REPOSITORY' : 'BUILT-IN PRESET'}</span></div>
                         <button className="icon-button" onClick={() => addToWorkspace(preset)} aria-label={`Add ${preset.name} to workspace`} title="Add to workspace">＋</button>
                       </div>
                       <p className="card-description">{preset.description}</p>

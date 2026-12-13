@@ -38,7 +38,7 @@ export default async function handler(request: APIRequest, response: APIResponse
 
   try {
     const upstream = await supabaseRequest(
-      `/rest/v1/waitlist_submissions?select=id,email,name,role,consented_at,created_at,announcement_status,announcement_sent_at,announcement_attempts,announcement_error&order=created_at.desc&offset=${offset}&limit=${limit}`,
+      `/rest/v1/waitlist_submissions?select=id,email,name,role,consented_at,confirmed_at,unsubscribed_at,created_at,announcement_status,announcement_sent_at,announcement_attempts,announcement_error&order=created_at.desc&offset=${offset}&limit=${limit}`,
       { method: 'GET', prefer: 'count=exact' },
     )
     if (!upstream.ok) throw new Error(`Database read returned HTTP ${upstream.status}`)
@@ -47,11 +47,32 @@ export default async function handler(request: APIRequest, response: APIResponse
     const contentRange = upstream.headers.get('content-range') ?? ''
     const totalMatch = /\/([0-9]+)$/.exec(contentRange)
     const total = totalMatch ? Number(totalMatch[1]) : entries.length
+
+    // How many launch messages went out today, so the sender can stay under the
+    // free-plan daily limit. A failed read only drops the counter.
+    const dayStart = new Date()
+    dayStart.setUTCHours(0, 0, 0, 0)
+    let sentToday: number | null = null
+    try {
+      const sent = await supabaseRequest(
+        `/rest/v1/waitlist_submissions?select=id&announcement_sent_at=gte.${encodeURIComponent(dayStart.toISOString())}`,
+        { method: 'GET', prefer: 'count=exact' },
+      )
+      if (sent.ok) {
+        const range = sent.headers.get('content-range') ?? ''
+        const match = /\/([0-9]+)$/.exec(range)
+        sentToday = match ? Number(match[1]) : null
+      }
+    } catch {
+      sentToday = null
+    }
+
     reply(response, 200, {
       page,
       limit,
       total,
       hasMore: offset + entries.length < total,
+      sentToday,
       entries,
     })
   } catch (error) {

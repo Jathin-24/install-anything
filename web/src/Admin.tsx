@@ -7,6 +7,8 @@ type Entry = {
   name: string | null
   role: string | null
   consented_at: string
+  confirmed_at: string | null
+  unsubscribed_at: string | null
   created_at: string
   announcement_status: 'pending' | 'sending' | 'sent' | 'failed'
   announcement_sent_at: string | null
@@ -14,7 +16,7 @@ type Entry = {
   announcement_error: string | null
 }
 
-type Page = { page: number; limit: number; total: number; hasMore: boolean; entries: Entry[] }
+type Page = { page: number; limit: number; total: number; hasMore: boolean; sentToday: number | null; entries: Entry[] }
 type SendSummary = { claimed: number; sent: number; failed: number; hasMore: boolean; errors?: { email: string; error?: string }[] }
 
 const tokenKey = 'ia-admin-token'
@@ -59,6 +61,9 @@ function AdminConsole() {
   const [pageNumber, setPageNumber] = useState(1)
   const [loading, setLoading] = useState(false)
   const [listError, setListError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [busyRow, setBusyRow] = useState('')
+  const [testing, setTesting] = useState(false)
 
   const [subject, setSubject] = useState('')
   const [message, setMessage] = useState('')
@@ -133,6 +138,64 @@ function AdminConsole() {
     }
   }
 
+  async function exportCsv() {
+    setNotice('')
+    try {
+      const response = await fetch('/api/admin/export', {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store',
+      })
+      if (!response.ok) {
+        const payload: unknown = await response.json().catch(() => null)
+        const detail = payload !== null && typeof payload === 'object' ? (payload as { error?: unknown }).error : null
+        throw new Error(typeof detail === 'string' ? detail : `Export failed (${response.status}).`)
+      }
+      const blob = await response.blob()
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      anchor.href = url
+      anchor.download = `install-anything-waitlist-${new Date().toISOString().slice(0, 10)}.csv`
+      document.body.appendChild(anchor)
+      anchor.click()
+      anchor.remove()
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+      setNotice('CSV downloaded.')
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'The export failed.')
+    }
+  }
+
+  async function sendTest() {
+    setTesting(true)
+    setNotice('')
+    try {
+      const result = await api<{ sent: number; to: string }>('/api/admin/test', token, { method: 'POST', body: {} })
+      setNotice(`Test message sent to ${result.to}.`)
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'The test message failed.')
+    } finally {
+      setTesting(false)
+    }
+  }
+
+  async function removeEntry(entry: Entry) {
+    if (!window.confirm(`Remove ${entry.email} from the waitlist? This cannot be undone.`)) return
+    setBusyRow(entry.id)
+    setNotice('')
+    try {
+      await api<{ removed: number }>('/api/admin/remove', token, {
+        method: 'POST',
+        body: { id: entry.id, confirmation: 'remove' },
+      })
+      setNotice(`${entry.email} removed.`)
+      await loadPage(token, pageNumber)
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'The row could not be removed.')
+    } finally {
+      setBusyRow('')
+    }
+  }
+
   async function sendAnnouncement() {
     if (!confirmed) return
     setSending(true)
@@ -177,6 +240,8 @@ function AdminConsole() {
       <header className="admin-topbar">
         <div className="admin-brand"><span className="brand-mark">ia</span><span>install anything · admin</span></div>
         <div className="admin-topbar-actions">
+          <button type="button" onClick={() => void exportCsv()}>Export CSV</button>
+          <button type="button" disabled={testing} onClick={() => void sendTest()}>{testing ? 'Sending…' : 'Send test'}</button>
           <a href="/">View site</a>
           <button type="button" onClick={signOut}>Sign out</button>
         </div>
@@ -187,17 +252,18 @@ function AdminConsole() {
           <div className="admin-heading">
             <div>
               <h1>Launch waitlist</h1>
-              <p>{page ? `${page.total} submissions` : 'Loading submissions…'} · newest first · 25 per page</p>
+              <p>{page ? `${page.total} submissions` : 'Loading submissions…'} · newest first · 25 per page{page?.sentToday !== null && page !== null ? ` · ${page.sentToday} sent today (daily limit 300)` : ''}</p>
             </div>
             <button className="admin-button quiet" type="button" disabled={loading} onClick={() => void loadPage(token, pageNumber)}>Refresh</button>
           </div>
 
           {listError && <p className="admin-error" role="alert">{listError}</p>}
+          {notice && <p className="admin-notice" role="status">{notice}</p>}
 
           <div className="admin-table-wrap">
             <table className="admin-table">
               <thead>
-                <tr><th>Email</th><th>Name</th><th>Role</th><th>Joined</th><th>Consent</th><th>Announcement</th></tr>
+                <tr><th>Email</th><th>Name</th><th>Role</th><th>Joined</th><th>Confirmed</th><th>Announcement</th><th /></tr>
               </thead>
               <tbody>
                 {(page?.entries ?? []).map((entry) => (
@@ -206,17 +272,30 @@ function AdminConsole() {
                     <td>{entry.name ?? '—'}</td>
                     <td>{entry.role ?? '—'}</td>
                     <td>{formatDate(entry.created_at)}</td>
-                    <td>{formatDate(entry.consented_at)}</td>
+                    <td>
+                      {entry.confirmed_at
+                        ? <span className="status-chip status-sent">yes</span>
+                        : <span className="status-chip status-pending">waiting</span>}
+                      {entry.unsubscribed_at && <span className="admin-meta"> · unsubscribed</span>}
+                    </td>
                     <td>
                       <span className={`status-chip status-${entry.announcement_status}`}>{entry.announcement_status}</span>
                       {entry.announcement_attempts > 1 && <span className="admin-meta"> · {entry.announcement_attempts} attempts</span>}
                       {entry.announcement_status === 'sent' && <span className="admin-meta"> · {formatDate(entry.announcement_sent_at)}</span>}
                       {entry.announcement_error && <span className="admin-meta admin-error-text"> · {entry.announcement_error}</span>}
                     </td>
+                    <td>
+                      <button
+                        className="admin-button quiet admin-remove"
+                        type="button"
+                        disabled={busyRow === entry.id}
+                        onClick={() => void removeEntry(entry)}
+                      >{busyRow === entry.id ? 'Removing…' : 'Remove'}</button>
+                    </td>
                   </tr>
                 ))}
                 {page && !page.entries.length && (
-                  <tr><td colSpan={6} className="admin-empty">No waitlist submissions yet.</td></tr>
+                  <tr><td colSpan={7} className="admin-empty">No waitlist submissions yet.</td></tr>
                 )}
               </tbody>
             </table>
@@ -233,7 +312,7 @@ function AdminConsole() {
           <div className="admin-heading">
             <div>
               <h2>Launch announcement</h2>
-              <p>Sends one email to each consented waitlist member. Nothing is sent automatically. Sent recipients are never emailed twice; failed sends are retried by the next run.</p>
+              <p>Sends one email to each confirmed waitlist member. Nothing is sent automatically. Sent recipients are never emailed twice; failed sends are retried by the next run. Unconfirmed and unsubscribed rows are never claimed.</p>
             </div>
           </div>
           <div className="admin-card">

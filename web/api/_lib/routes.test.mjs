@@ -43,6 +43,8 @@ function configure(t, { rateAllowed = true, challengeValid = true } = {}) {
     'SUPABASE_SERVICE_ROLE_KEY',
     'RATE_LIMIT_SECRET',
     'TURNSTILE_SECRET_KEY',
+    'BREVO_API_KEY',
+    'WAITLIST_FROM_EMAIL',
   ]
   const oldValues = Object.fromEntries(keys.map((key) => [key, process.env[key]]))
   for (const [key, value] of Object.entries({
@@ -51,6 +53,8 @@ function configure(t, { rateAllowed = true, challengeValid = true } = {}) {
     SUPABASE_SERVICE_ROLE_KEY: 'server-only-test-key',
     RATE_LIMIT_SECRET: 'test-secret-with-more-than-thirty-two-characters',
     TURNSTILE_SECRET_KEY: 'turnstile-server-secret',
+    BREVO_API_KEY: 'xkeysib-test-key',
+    WAITLIST_FROM_EMAIL: 'launch@example.org',
   })) process.env[key] = value
 
   const oldFetch = globalThis.fetch
@@ -65,7 +69,10 @@ function configure(t, { rateAllowed = true, challengeValid = true } = {}) {
     if (url.endsWith('/consume_public_rate_limit')) {
       return Response.json(rateAllowed)
     }
-    if (url.includes('/rest/v1/')) return new Response(null, { status: 201 })
+    if (url === 'https://api.brevo.com/v3/smtp/email') return Response.json({ messageId: '<test@example.org>' }, { status: 201 })
+    if (url.includes('/rest/v1/')) {
+      return init.method === 'GET' ? Response.json([]) : new Response(null, { status: 201 })
+    }
     throw new Error(`Unexpected fetch URL: ${url}`)
   }
 
@@ -90,15 +97,22 @@ test('waitlist accepts same-origin consent, verifies challenge, and stores norma
   }), response)
 
   assert.equal(response.code, 202)
-  assert.equal(calls.length, 3)
   assert.equal(calls[0].url.endsWith('/consume_public_rate_limit'), true)
   assert.equal(calls[1].url.endsWith('/siteverify'), true)
-  const stored = JSON.parse(calls[2].payload)
+  const insert = calls.find((call) => call.init.method === 'POST' && call.payload.includes('consent_version'))
+  const stored = JSON.parse(insert.payload)
   assert.equal(stored.email, 'learner@example.org')
   assert.equal(stored.consent_version, 'launch-2026-01')
   assert.equal('turnstileToken' in stored, false)
+  assert.match(stored.confirm_token, /^[a-f0-9]{64}$/)
+  assert.match(stored.unsubscribe_token, /^[a-f0-9]{64}$/)
+  assert.equal('confirmed_at' in stored, false)
   assert.equal(calls[0].payload.includes('203.0.113.17'), false)
   assert.equal(response.headers['Cache-Control'], 'no-store')
+  const mail = calls.find((call) => call.url === 'https://api.brevo.com/v3/smtp/email')
+  const mailBody = JSON.parse(mail.payload)
+  assert.equal(mailBody.subject.includes('Confirm'), true)
+  assert.equal(mailBody.textContent.includes(`/api/confirm?token=${stored.confirm_token}`), true)
 })
 
 test('waitlist rejects cross-origin submissions before contacting services', async (t) => {

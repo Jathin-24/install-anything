@@ -15,7 +15,10 @@ ia upgrade git            # upgrade one tool
 ia upgrade --all          # upgrade everything ia installed
 ia upgrade --self         # upgrade ia itself (checksum-verified)
 ia uninstall git
+ia setup                  # first-run check: OS, package manager, sudo, next steps
 ia doctor                 # check this machine and ia's own health
+ia doctor --json          # the same report as JSON, for bug reports and scripts
+ia completion bash        # shell completion (bash, zsh, fish, powershell)
 ia scan --json            # what ia detects (OS, distro, WSL, package managers)
 ia telemetry status       # optional install metrics are off by default
 ```
@@ -81,7 +84,11 @@ and `examples/presets/bat.json`. Check one with `ia presets validate my.json`.
 ## Community website and catalog
 
 The community website at `web/` lets people browse reviewed recipes, create project workspaces, draft data-only
-local presets, join a launch waitlist, and request a repository recipe. Public forms do not create accounts or
+local presets, join a launch waitlist, and request a repository recipe. Every reviewed tool also has its own page
+at `/tools/<name>`, and a workspace can be shared as `/?tools=node,git`.
+The waitlist uses double opt-in: a visitor confirms the address by email, and every launch message has a
+one-click unsubscribe link. The owner console at `/admin` reads the list, exports a CSV, removes a row, checks the
+daily send count, and sends a test message. Public forms do not create accounts or
 publish recipes; submissions are reviewed by the maintainer. The intake API requires owner-configured Vercel,
 Supabase, and Turnstile settings. See [docs/COMMUNITY.md](docs/COMMUNITY.md) before deploying.
 `ia install gh:owner/repo` works only for mappings in the reviewed catalog embedded in the CLI. It installs

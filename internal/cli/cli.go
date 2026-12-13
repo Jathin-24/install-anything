@@ -65,7 +65,7 @@ func register(name, summary string, h handler) {
 }
 
 // helpOrder is the preferred order of commands in `ia help`.
-var helpOrder = []string{"install", "workspace", "catalog", "upgrade", "uninstall", "list", "search", "info", "scan", "doctor", "presets", "telemetry", "version"}
+var helpOrder = []string{"setup", "install", "workspace", "catalog", "upgrade", "uninstall", "list", "search", "info", "scan", "doctor", "presets", "telemetry", "completion", "version"}
 
 func (a *App) reportSuccessfulInstall(ctx context.Context) {
 	enabled, err := telemetry.Enabled(a.Home)
