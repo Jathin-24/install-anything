@@ -69,6 +69,7 @@ function ToolPage({ name }: { name: string }) {
     [catalog, name],
   )
   const override = overrides.get(name)
+  const isCustom = !preset && Boolean(override) && !override?.hidden
   const command = override?.command ?? installCommand(name, repo ?? undefined)
   const description = override?.description ?? preset?.description
   const supported = useMemo(
@@ -106,7 +107,28 @@ function ToolPage({ name }: { name: string }) {
 
         {loading && <p className="loading">Loading the recipe…</p>}
 
-        {!loading && !preset && (
+        {!loading && isCustom && override && (
+          <>
+            <header className="tool-header">
+              <span className="eyebrow">ADDED BY MAINTAINER</span>
+              <h1><ToolIcon name={name} imageUrl={override.image_url} large /> {name}</h1>
+              <p>{override.description ?? 'A tool added by the maintainer.'}</p>
+            </header>
+            <div className="tool-grid">
+              <section className="tool-card">
+                <h2>Install it</h2>
+                <p>Copy the command. ia shows the exact plan for your system before anything runs.</p>
+                <div className="setup-command">
+                  <code>{override.command ?? `ia install ${name}`}</code>
+                  <button type="button" onClick={() => void copy(override.command ?? `ia install ${name}`)}>Copy</button>
+                </div>
+              </section>
+            </div>
+            <p className="tool-footer-note">Missing a tool? <a href="/#community">Request a recipe</a>. Only reviewed package IDs are installable.</p>
+          </>
+        )}
+
+        {!loading && !preset && !isCustom && (
           <section className="tool-missing">
             <h1>{name} is not in the catalog yet.</h1>
             <p>A tool becomes installable only after a maintainer verifies its official install sources and package IDs.</p>

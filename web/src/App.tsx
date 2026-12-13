@@ -166,7 +166,19 @@ function App() {
 
   const filteredPresets = useMemo(() => {
     const needle = query.trim().toLowerCase()
-    return presets
+    // Tools the maintainer added in /admin are not built-in presets. Show them
+    // as cards too, with the description and command saved in the admin.
+    const customTools: Preset[] = [...overrides.values()]
+      .filter((row) => !row.hidden && !presets.some((preset) => preset.name === row.name))
+      .map((row) => ({
+        schema: 1,
+        name: row.name,
+        description: row.description ?? '',
+        tags: ['custom'],
+        detect: [],
+        methods: [],
+      }))
+    return [...presets, ...customTools]
       .filter((preset) => !overrides.get(preset.name)?.hidden)
       .filter((preset) => {
         if (!needle) return true
@@ -177,6 +189,7 @@ function App() {
       })
       .filter((preset) => (
         osFilter === 'all' ||
+        preset.methods.length === 0 ||
         preset.methods.some((method) => operatingSystemsForMethod(method).includes(osFilter))
       ))
       .sort((a, b) => a.name.localeCompare(b.name))
@@ -418,17 +431,17 @@ function App() {
                     <article className="recipe-card" key={preset.name}>
                       <div className="card-top">
                         <ToolIcon name={preset.name} imageUrl={overrides.get(preset.name)?.image_url} />
-                        <div className="card-title"><h3><a href={`/tools/${preset.name}`}>{preset.name}</a></h3><span>{repo ? 'REVIEWED REPOSITORY' : 'BUILT-IN PRESET'}</span></div>
+                        <div className="card-title"><h3><a href={`/tools/${preset.name}`}>{preset.name}</a></h3><span>{repo ? 'REVIEWED REPOSITORY' : preset.methods.length ? 'BUILT-IN PRESET' : 'ADDED BY MAINTAINER'}</span></div>
                         <button className="icon-button" onClick={() => addToWorkspace(preset)} aria-label={`Add ${preset.name} to workspace`} title="Add to workspace">＋</button>
                       </div>
                       <p className="card-description">{overrides.get(preset.name)?.description ?? preset.description}</p>
                       <div className="tag-row">{(preset.tags ?? []).slice(0, 3).map((tag) => <span className="tag" key={tag}>{tag}</span>)}</div>
                       {repo && <a className="repo-link" href={`https://github.com/${repo}`} target="_blank" rel="noreferrer">github.com/{repo}<span aria-hidden="true">↗</span></a>}
-                      <div className="platform-summary">
+                      {preset.methods.length > 0 && <div className="platform-summary">
                         <span>Available on</span>
                         {supportedOperatingSystems.map((os) => <span className="platform-chip" key={os}>{operatingSystemLabels[os]}</span>)}
-                      </div>
-                      <details className="install-options">
+                      </div>}
+                      {preset.methods.length > 0 && <details className="install-options">
                         <summary>Show install options by OS</summary>
                         <div className="install-option-list">
                           {(osFilter === 'all' ? supportedOperatingSystems : supportedOperatingSystems.filter((os) => os === osFilter)).map((os) => {
@@ -448,7 +461,7 @@ function App() {
                           })}
                         </div>
                         <p className="install-options-note">Run the command above with ia; it selects a matching method and shows the exact plan for your system before you approve.</p>
-                      </details>
+                      </details>}
                       <div className="card-command"><code>{command}</code><button onClick={() => void copy(command)} aria-label={`Copy ${command}`}>Copy</button></div>
                     </article>
                   )

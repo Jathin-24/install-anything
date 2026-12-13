@@ -48,8 +48,10 @@ async function sendViaCloudflare(to: string, subject: string, text: string, from
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        from: `${fromName} <${from}>`,
-        to,
+        // Cloudflare sends a JSON object, not a "Name <address>" string.
+        // The address domain must be the onboarded sending domain.
+        from: { address: from, name: fromName },
+        to: [{ address: to }],
         subject,
         text,
         html: `<div style="font-family:system-ui,sans-serif;line-height:1.6">${escapeHtmlBody(text)}</div>`,

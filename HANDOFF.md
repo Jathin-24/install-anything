@@ -311,3 +311,19 @@ Owner steps still open:
    `WAITLIST_FROM_EMAIL` to an address on that domain, and redeploy.
 3. One real mail test: join > confirm mail > Admin send test > one real
    send > second send shows zero claims.
+
+## 10. Launch fixes (2026-12-13, evening)
+
+- Cloudflare mail payload fixed: `from`/`to` are now objects
+  (`{address,name}` / `[{address}]`), not strings. Live logs showed
+  `email.sending.error.email.invalid` and Brevo `401 Key not found`.
+- Brevo key is invalid. Cloudflare is the only working path, and the sender
+  matters more than the domain: `WAITLIST_FROM_EMAIL` must be an address on
+  the onboarded Cloudflare sending domain (e.g. `hello@<domain>`). A Gmail
+  sender is always rejected. The user has a subdomain on Cloudflare DNS
+  connected to Vercel as a website domain only, which does not send mail.
+- Waitlist and repository-request limits raised from 3 to 10 per hour per IP.
+  This stops the false "Too many submissions" during testing.
+- Admin-created tools (`tool_overrides` rows with no built-in preset) now
+  appear as catalog cards and get a tool page with their saved command.
+  Before this fix an override with a new name had no card and no page.

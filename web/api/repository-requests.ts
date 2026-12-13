@@ -109,7 +109,7 @@ export default async function handler(request: APIRequest, response: APIResponse
   }
 
   try {
-    if (!(await consumeRateLimit(request, 'repository-request', 3, 3600))) {
+    if (!(await consumeRateLimit(request, 'repository-request', 10, 3600))) {
       reply(response, 429, { error: 'Too many repository requests. Please try again later.' })
       return
     }
