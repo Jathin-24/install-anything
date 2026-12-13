@@ -335,3 +335,13 @@ Owner steps still open:
   `VITE_SITE_URL=https://install-anything.aquaries.dev`; redeployed.
   A real mail delivery is still not confirmed; next step is one admin
   Send test to the owner address.
+- Mail root cause (2026-12-13 late): Cloudflare returns `403
+  email.sending.error.email.sending_disabled` (code 10203). Public DNS has
+  no `cf-bounce.aquaries.dev` MX/SPF/DKIM or `_dmarc` record, so the domain
+  is not onboarded for sending. Brevo returns `401 ... unrecognised IP`
+  (server IP changes) and previously `401 Key not found`. Redis/API tests
+  pass because tests set no Cloudflare vars and use mocked Brevo. Fix path:
+  owner onboards `aquaries.dev` in Cloudflare Email Sending, verifies own
+  address as a destination if on Workers Free, then one admin test mail.
+  The "authorize this IP" prompt is Brevo only; do not authorize server IPs.
+  The browser never holds mail keys; keys stay in Vercel server settings.

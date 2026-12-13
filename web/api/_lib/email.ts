@@ -120,7 +120,8 @@ export async function sendEmail(to: string, subject: string, text: string): Prom
   const from = senderAddress(fromRaw)
 
   const errors: string[] = []
-  if (process.env.CLOUDFLARE_API_TOKEN && process.env.CLOUDFLARE_ACCOUNT_ID) {
+  const cloudflareReady = Boolean(process.env.CLOUDFLARE_API_TOKEN && process.env.CLOUDFLARE_ACCOUNT_ID)
+  if (cloudflareReady) {
     try {
       await sendViaCloudflare(to, subject, text, from, fromName)
       return
