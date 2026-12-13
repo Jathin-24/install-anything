@@ -72,7 +72,8 @@ Pages and routes:
 | `/privacy.html` | `web/public/privacy.html` | privacy notice |
 | `/api/waitlist` | `web/api/waitlist.ts` | join the waitlist (double opt-in mail) |
 | `/api/confirm`, `/api/unsubscribe` | `web/api/confirm.ts`, `web/api/unsubscribe.ts` | token pages, one shared handler |
-| `/api/requested` | `web/api/requested.ts` | public read of `repository_requests`, no contact data |
+| `GET /api/repository-requests` | `web/api/repository-requests.ts` | public list of requested tools, no contact data |
+| `POST /api/repository-requests` | `web/api/repository-requests.ts` | submit a request (Turnstile + rate limit) |
 | `/api/admin/*` | `web/api/admin/*.ts` | login, waitlist page, export, remove, test, announce |
 
 `web/vercel.json` rewrites every SPA route to `index.html` and sets the security
@@ -87,7 +88,8 @@ headers, including a content security policy.
 | Release pipeline | Tag `v0.1.1` built 6 binaries, `install.sh`, `install.ps1` and `checksums.txt` in 79 s. |
 | Downloads work | Downloaded the Windows binary from `releases/latest`: `ia 0.1.1 (commit 01e6dfe, windows/amd64)`; `ia doctor --json` returned a report; `ia upgrade --self` said "ia is up to date". |
 | macOS binaries run on macOS 26 | Both darwin binaries in v0.1.1 contain the `LC_UUID` load command (checked by reading the Mach-O load commands). v0.1.0 did not, so it can be refused. |
-| Site is live | `/`, `/admin`, `/tools/node`, `/tools/git`, `/quickstart`, `/requested`, `/help`, `/privacy.html` return 200 on the production domain. |
+| Site is live | `/`, `/admin`, `/tools/node`, `/tools/git`, `/quickstart`, `/help`, `/requested`, `/privacy.html` return 200 on the production domain; the sitemap lists 5 pages. |
+| Requested-tools API | `GET /api/repository-requests` returns `{"requests":[]}` with HTTP 200 from the live database. The same path still rejects a bad POST with HTTP 400. |
 | Catalog | 13 reviewed recipes served from `/data/presets.json`. |
 | Tool pages | Shareable recipe pages with a per-OS method list and a request path for unknown tools. |
 | Catalog filter | Starts on the visitor's operating system. |
@@ -136,12 +138,13 @@ Production Supabase has all three migrations applied: every column of
 
 These are real gaps, not bugs. Do them in this order.
 
-1. **`/requested` with real data.** The page and `/api/requested` exist and read
-   `repository_requests` (status `submitted`, `reviewing`, `accepted`; the
-   `declined` rows are hidden). Nothing fills that table except the community
-   form, so the page is empty until someone asks. Check it after the next real
-   request. Optional next step: let a maintainer change a row's `status` from
-   the admin console.
+1. **`/requested` with real data.** The page and `GET /api/repository-requests`
+   exist and read `repository_requests` (status `submitted`, `reviewing`,
+   `accepted`; the `declined` rows are hidden). Nothing fills that table except
+   the community form, so the page is empty until someone asks. Check it after
+   the next real request. Optional next step: let a maintainer change a row's
+   `status` from the admin console (needs one admin function, so merge the admin
+   routes first).
 2. **"Tell me when `<tool>` is available".** Small form on `/requested` that
    joins the existing waitlist with a note. Needs one column or one table, a
    migration and a mail template.
@@ -256,3 +259,8 @@ git push origin v0.1.2
   build-time page, so a new recipe needs no rebuild.
 - One canonical origin: `https://install-anything.vercel.app`. A custom domain
   means changing `PUBLIC_SITE_ORIGIN` and `VITE_SITE_URL`, then redeploying.
+- **The Vercel Hobby plan allows 12 serverless functions and the project uses
+  all 12.** `web/api/*.ts` plus `web/api/admin/*.ts` are the functions. A new
+  endpoint will fail the deploy with "No more than 12 Serverless Functions".
+  Add a method to an existing function, or first merge the seven admin routes
+  into one dynamic route (`web/api/admin/[action].ts`).

@@ -144,7 +144,7 @@ function Requested() {
 
   useEffect(() => {
     let active = true
-    fetch('/api/requested')
+    fetch('/api/repository-requests')
       .then(async (response) => {
         const body = await response.json().catch(() => ({}))
         if (!response.ok) throw new Error(typeof body.error === 'string' ? body.error : 'The list could not be loaded.')
