@@ -77,8 +77,7 @@ async function listRequests(response: APIResponse): Promise<void> {
 export default async function handler(request: APIRequest, response: APIResponse): Promise<void> {
   if (request.method === 'GET') {
     const url = new URL(request.url ?? '/', 'https://public.invalid')
-    const parts = url.pathname.split('/').filter(Boolean)
-    if (parts[parts.length - 1] === 'tools') {
+    if (url.searchParams.get('tools') === '1') {
       await listTools(response)
       return
     }

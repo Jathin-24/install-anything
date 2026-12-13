@@ -12,7 +12,7 @@ export type ToolOverride = {
 
 export async function fetchToolOverrides(): Promise<Map<string, ToolOverride>> {
   try {
-    const response = await fetch('/api/repository-requests/tools')
+    const response = await fetch('/api/repository-requests?tools=1')
     if (!response.ok) return new Map()
     const payload: unknown = await response.json()
     const rows = payload !== null && typeof payload === 'object'

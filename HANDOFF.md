@@ -292,7 +292,7 @@ Done and committed in this round; not yet deployed until the migration runs.
   edit description and the displayed command, or hide a tool. Edits are in
   the `tool_overrides` table. The displayed command is words only; real
   package IDs stay in the reviewed preset files and cannot be changed in the
-  admin. Public list: `GET /api/repository-requests/tools`; it returns an
+  admin. Public list: `GET /api/repository-requests?tools=1` (a path suffix does not route to the function on Vercel); it returns an
   empty list until the migration is applied, so the site works before it.
 - Mail: Cloudflare Email Sending is tried first, Brevo is the fallback
   (`web/api/_lib/email.ts`). Owner setup is still open (see below).
