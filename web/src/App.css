@@ -115,6 +115,7 @@
 }
 
 .hero-install {
+  min-width: 0;
   padding: 20px 20px 18px;
   border: 1px solid #ffffff2b;
   border-radius: 16px;
@@ -195,8 +196,8 @@
 .hero h1 {
   margin: 26px 0 20px;
   color: #fff;
-  font-size: clamp(40px, 6vw, 72px);
-  line-height: 1.04;
+  font-size: clamp(34px, 4.4vw, 58px);
+  line-height: 1.06;
   letter-spacing: -0.045em;
 }
 
@@ -755,3 +756,143 @@ h1 span {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ---------- Dark purple theme for the whole site ---------- */
+.nav-tab:hover,
+.nav-tab.active { color: #fff; background: #ffffff16; }
+
+.button.secondary { color: var(--ink); border-color: #ffffff26; background: #ffffff0c; }
+.button.secondary:hover { background: #ffffff1c; }
+
+.trust-strip,
+.setup-card,
+.recipe-card,
+.builder-form,
+.intake-card,
+.catalog-note,
+.setup-notice,
+.install-option-list,
+.card-command,
+.selected-tool,
+.search-box,
+.platform-filter select,
+.icon-button,
+.builder-form input,
+.builder-form textarea,
+.builder-form select,
+.intake-form input:not([type="checkbox"]),
+.intake-form textarea,
+.intake-form select,
+.version-input {
+  color: var(--ink);
+  border-color: #ffffff1c;
+  background: #ffffff08;
+}
+
+.search-box kbd { border-color: #ffffff24; color: #bcb7d8; }
+.search-box > span { color: #b0abd0; }
+.search-box input { color: var(--ink); }
+.search-box input::placeholder { color: #8b86a8; }
+.platform-filter { color: #9a95bb; }
+
+.eyebrow { color: #a9a3cc; }
+.status-dot { box-shadow: 0 0 0 4px #a78bfa33; }
+
+.setup-copy > p,
+.card-description,
+.catalog-note p,
+.intake-card > p,
+.repo-link,
+.install-note,
+.install-options-note,
+.platform-summary > span:first-child,
+.card-title span,
+.preview-footnote,
+.run-command > span,
+.preview-language,
+.helper-text,
+.optional,
+.selected-tool span,
+.trust-strip,
+.platform-filter,
+.consent-row,
+.footer { color: #a8a3c8; }
+
+.install-platform h4,
+.install-packages,
+.install-manager,
+.card-command code { color: #d9d4f0; }
+
+.tag { color: #cdc8ea; background: #ffffff12; }
+.platform-chip { color: #cdc8ea; border-color: #ffffff26; background: #ffffff0c; }
+
+.tool-icon { color: #c9b6ff; border-color: #ffffff26; background: #ffffff10; }
+.icon-c, .icon-r { color: #c4b5fd; border-color: #ffffff24; background: #ffffff12; }
+.icon-n, .icon-g { color: #ddd6fe; border-color: #ffffff22; background: #ffffff10; }
+.icon-button:hover { background: #ffffff1c; }
+
+.step-number { color: #ddd6fe; background: #a78bfa2e; }
+.os-tab { color: #cdc8ea; border-color: #ffffff26; background: #ffffff0c; }
+.os-tab:hover { border-color: #ffffff55; }
+.os-tab.active { color: #12102a; border-color: transparent; background: #c4b5fd; }
+
+.setup-command { border-color: #ffffff1f; background: #100c22; }
+.setup-command code { color: #e6e1ff; }
+.setup-command button { color: #d7d2f0; border-color: #ffffff24; background: #ffffff12; }
+.setup-command button:hover { color: #fff; border-color: #ffffff55; }
+.setup-card .setup-note { color: #9a95bb; }
+.setup-card .setup-note code { color: #cbc6e8; }
+
+.recipe-card:hover { box-shadow: 0 16px 40px #00000055; }
+.install-platform + .install-platform { border-top-color: #ffffff14; }
+.install-method + .install-method { border-top-color: #ffffff12; }
+
+.builder-form label,
+.intake-form > label:not(.consent-row):not(.bot-field),
+.method-list-header strong { color: #d7d2f0; }
+.selection-empty { border-color: #ffffff26; color: #8b86a8; }
+.remove-button { color: #8b86a8; }
+.remove-button:hover { color: #fca5a5; }
+
+.workspace-preview { background: #100c22; border-color: #ffffff1f; }
+.preview-heading { border-bottom-color: #ffffff1a; color: #ddd8f4; }
+.workspace-preview pre { color: #d7d2f2; }
+.run-command { border-top-color: #ffffff1a; }
+.run-command code { color: #c4b5fd; }
+.run-command button { color: #c4b5fd; }
+
+.catalog-note .note-icon,
+.note-icon { color: #12102a; background: #c4b5fd; }
+
+.notice { color: #f3f1ff; background: #1c1440; box-shadow: 0 8px 25px #00000066; }
+
+.loading,
+.empty-state { color: #a8a3c8; }
+.error-panel { border-color: #f8717155; color: #fca5a5; background: #f8717114; }
+.form-message.error,
+.field-error { color: #fca5a5; }
+.form-message.success { color: #86efac; }
+
+.footer-brand { color: var(--ink); }
+
+.platform-filter select:focus,
+.search-box:focus-within,
+.builder-form input:focus,
+.builder-form textarea:focus,
+.builder-form select:focus,
+.intake-form input:focus,
+.intake-form textarea:focus,
+.intake-form select:focus {
+  border-color: #a78bfa;
+  box-shadow: 0 0 0 3px #a78bfa26;
+}
+
+.hero-install > div { min-width: 0; }
+.hero-install .setup-command { min-width: 0; }
+.hero-install .setup-command code { overflow-wrap: anywhere; }
+
+.search-box input { background: transparent; }
+.select-placeholder { color: #a8a3c8; }
+
+.workspace-count { display: flex; align-items: baseline; gap: 8px; color: #a8a3c8; font: 650 10px var(--mono); letter-spacing: 0.08em; white-space: nowrap; }
+.workspace-count strong { color: #c4b5fd; font: 750 22px var(--sans); letter-spacing: -0.03em; }
