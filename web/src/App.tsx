@@ -39,6 +39,33 @@ const managerOperatingSystems: Record<string, OperatingSystem[]> = {
   choco: ['windows'],
   scoop: ['windows'],
 }
+type InstallTarget = { id: 'windows' | 'darwin' | 'linux' | 'go'; label: string; command: string; note: string }
+const installTargets: InstallTarget[] = [
+  {
+    id: 'linux',
+    label: 'Linux',
+    command: 'curl -fsSL https://raw.githubusercontent.com/Jathin-24/install-anything/main/scripts/install.sh | sh',
+    note: 'Also works in WSL. Needs sudo when a package manager asks for it.',
+  },
+  {
+    id: 'darwin',
+    label: 'macOS',
+    command: 'curl -fsSL https://raw.githubusercontent.com/Jathin-24/install-anything/main/scripts/install.sh | sh',
+    note: 'Needs Homebrew for the tools ia installs later.',
+  },
+  {
+    id: 'windows',
+    label: 'Windows',
+    command: 'irm https://raw.githubusercontent.com/Jathin-24/install-anything/main/scripts/install.ps1 | iex',
+    note: 'Run it in PowerShell. Uses winget, or Scoop or Chocolatey.',
+  },
+  {
+    id: 'go',
+    label: 'With Go',
+    command: 'go install github.com/Jathin-24/install-anything/cmd/ia@latest',
+    note: 'Needs Go 1.22 or newer. Builds from source instead of a release.',
+  },
+]
 const slugPattern = /^[a-z0-9][a-z0-9._-]{0,39}$/
 const binaryPattern = /^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$/
 const packagePattern = /^[A-Za-z0-9][A-Za-z0-9+._:@=/-]{0,99}$/
@@ -65,6 +92,7 @@ function App() {
   const [binary, setBinary] = useState('')
   const [methods, setMethods] = useState([{ manager: 'winget', packages: '' }])
   const [notice, setNotice] = useState('')
+  const [installTarget, setInstallTarget] = useState<InstallTarget['id']>('linux')
 
   useEffect(() => {
     let active = true
@@ -237,18 +265,40 @@ function App() {
           <div className="hero-copy">
             <span className="hero-badge"><span className="badge-tag">Waitlist</span> Early access is open <span aria-hidden="true">→</span></span>
             <h1>Every CLI. Every OS.<br /><span>One safe install plan.</span></h1>
-            <p>Search a reviewed tool and see the exact package-manager command for Windows, macOS, or Linux — before anything runs on your machine.</p>
+            <p>Install the ia CLI once. After that, ia installs any reviewed tool and shows the exact package-manager command for your OS before anything runs.</p>
             <div className="hero-actions">
               <button className="button primary" onClick={() => setActiveTab('community')}>Join the launch waitlist</button>
               <button className="button ghost" onClick={() => setActiveTab('discover')}>Explore the catalog <span aria-hidden="true">↓</span></button>
             </div>
-            <button className="hero-command" type="button" onClick={() => void copy('ia install gh:nodejs/node')} aria-label="Copy the example install command">
-              <span className="command-prompt" aria-hidden="true">$</span>
-              <code>ia install gh:nodejs/node</code>
-              <span className="command-copy">Copy</span>
-            </button>
             <p className="hero-platforms">Windows · macOS · Linux — one reviewed plan per OS</p>
           </div>
+
+          <aside className="hero-install" aria-label="Install the ia CLI">
+            <span className="hero-install-step">Step 1 · install once</span>
+            <h2>Get the ia CLI</h2>
+            <p>ia is the only tool you install by hand. After that it installs any reviewed tool for you.</p>
+            <div className="os-tabs" role="group" aria-label="Choose your system">
+              {installTargets.map((target) => (
+                <button
+                  key={target.id}
+                  type="button"
+                  aria-pressed={installTarget === target.id}
+                  className={installTarget === target.id ? 'os-tab active' : 'os-tab'}
+                  onClick={() => setInstallTarget(target.id)}
+                >{target.label}</button>
+              ))}
+            </div>
+            {installTargets.filter((target) => target.id === installTarget).map((target) => (
+              <div key={target.id}>
+                <div className="setup-command">
+                  <code>{target.command}</code>
+                  <button type="button" onClick={() => void copy(target.command)}>Copy</button>
+                </div>
+                <p className="setup-note">{target.note}</p>
+              </div>
+            ))}
+            <p className="hero-install-next">Then install anything: <code>ia install gh:nodejs/node</code></p>
+          </aside>
         </section>
       </div>
 
@@ -264,6 +314,36 @@ function App() {
 
         {activeTab === 'discover' && (
           <section className="content-section" id="discover">
+            <div className="setup-block">
+              <div className="setup-copy">
+                <span className="eyebrow">TWO WAYS TO INSTALL</span>
+                <h2>Install ia first. Then anything.</h2>
+                <p>ia is the tool you install one time. After that it installs the reviewed tools in the catalog, and any setup a maintainer adds later. It shows the plan first, and nothing runs until you say yes.</p>
+              </div>
+              <div className="setup-steps">
+                <article className="setup-card">
+                  <span className="step-number">01</span>
+                  <h3>One tool at a time</h3>
+                  <p>Search the catalog and copy the command from any card. ia finds the matching package manager and shows the exact package ID for your OS.</p>
+                  <div className="setup-command">
+                    <code>ia install gh:nodejs/node</code>
+                    <button type="button" onClick={() => void copy('ia install gh:nodejs/node')}>Copy</button>
+                  </div>
+                  <p className="setup-note">Also works for a built-in preset: <code>ia install docker</code></p>
+                </article>
+                <article className="setup-card">
+                  <span className="step-number">02</span>
+                  <h3>Or a whole workspace</h3>
+                  <p>Pick several tools in Workspaces, download the file, then install them together in one reviewed plan.</p>
+                  <div className="setup-command">
+                    <code>ia workspace install ia.workspace.json</code>
+                    <button type="button" onClick={() => void copy('ia workspace install ia.workspace.json')}>Copy</button>
+                  </div>
+                  <p className="setup-note">Every step is shown first, and nothing runs until you approve it.</p>
+                </article>
+              </div>
+            </div>
+
             <div className="section-heading">
               <div><span className="eyebrow">THE CATALOG</span><h2>Start with something solid.</h2><p>Search reviewed tools, filter by operating system, and inspect the package manager and package IDs used on each platform.</p></div>
               <div className="catalog-filters">
