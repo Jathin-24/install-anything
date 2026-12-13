@@ -3,6 +3,7 @@ import test from 'node:test'
 import repositoryRequests from '../repository-requests.ts'
 import telemetry from '../telemetry.ts'
 import waitlist from '../waitlist.ts'
+import events from '../events.ts'
 
 function responseMock() {
   return {
@@ -211,3 +212,30 @@ test('telemetry stores only allowlisted aggregate fields', async (t) => {
     arch: 'amd64',
   })
 })
+
+test('site events store only the counter fields and reject bad input before services', async (t) => {
+  const calls = configure(t)
+  const good = responseMock()
+  await events(requestMock({ type: 'copy_command', path: '/tools/node', tool: 'node' }), good)
+  assert.equal(good.code, 204)
+  const insert = calls.find((call) => call.url.includes('/rest/v1/site_events'))
+  assert.ok(insert)
+  assert.deepEqual(JSON.parse(insert.payload), {
+    event_type: 'copy_command',
+    path: '/tools/node',
+    tool_name: 'node',
+  })
+
+  const badType = responseMock()
+  await events(requestMock({ type: 'purchase', path: '/' }), badType)
+  assert.equal(badType.code, 400)
+
+  const badPath = responseMock()
+  await events(requestMock({ type: 'page_view', path: 'no-slash' }), badPath)
+  assert.equal(badPath.code, 400)
+
+  const crossOrigin = responseMock()
+  await events(requestMock({ type: 'page_view', path: '/' }, { origin: 'https://attacker.example' }), crossOrigin)
+  assert.equal(crossOrigin.code, 403)
+})
+

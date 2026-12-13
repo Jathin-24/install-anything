@@ -30,20 +30,20 @@ function PageShell({ children }: PageProps) {
 }
 
 function CopyCommand({ command }: { command: string }) {
-  const [notice, setNotice] = useState('')
+  const [copied, setCopied] = useState(false)
   async function copy() {
     try {
       await navigator.clipboard.writeText(command)
-      setNotice('Copied to clipboard.')
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 1200)
     } catch {
-      setNotice('Clipboard access is unavailable. Select and copy the command shown.')
+      setCopied(false)
     }
   }
   return (
     <div className="setup-command">
       <code>{command}</code>
-      <button type="button" onClick={() => void copy()}>Copy</button>
-      {notice && <span className="copy-note" role="status">{notice}</span>}
+      <button type="button" className="copy-feedback" onClick={() => void copy()}>{copied ? 'Copied \u2713' : 'Copy'}</button>
     </div>
   )
 }

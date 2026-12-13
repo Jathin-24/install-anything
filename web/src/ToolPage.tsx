@@ -4,6 +4,7 @@ import { LogoMark } from './Logo.tsx'
 import { ToolIcon } from './ToolIcon.tsx'
 import { installCommand } from './toolIcons.ts'
 import { fetchToolOverrides, type ToolOverride } from './lib/tools.ts'
+import { trackEvent } from './lib/track.ts'
 
 type OperatingSystem = 'linux' | 'darwin' | 'windows'
 type Method = { manager: string; packages: string[]; os?: OperatingSystem[]; cask?: boolean; notes?: string }
@@ -36,6 +37,7 @@ function ToolPage({ name }: { name: string }) {
   const [notice, setNotice] = useState('')
   const [os, setOs] = useState<OperatingSystem>(() => detectedOS())
   const [overrides, setOverrides] = useState<Map<string, ToolOverride>>(new Map())
+  const [copied, setCopied] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -82,7 +84,10 @@ function ToolPage({ name }: { name: string }) {
   async function copy(value: string) {
     try {
       await navigator.clipboard.writeText(value)
-      setNotice('Copied to clipboard.')
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 1200)
+      setNotice('Copied — paste it in your terminal.')
+      trackEvent('copy_command', name)
     } catch {
       setNotice('Clipboard access is unavailable. Select and copy the command shown.')
     }
@@ -120,7 +125,7 @@ function ToolPage({ name }: { name: string }) {
                 <p>Copy the command. ia shows the exact plan for your system before anything runs.</p>
                 <div className="setup-command">
                   <code>{override.command ?? `ia install ${name}`}</code>
-                  <button type="button" onClick={() => void copy(override.command ?? `ia install ${name}`)}>Copy</button>
+                  <button type="button" className="copy-feedback" onClick={() => void copy(override.command ?? `ia install ${name}`)}>{copied ? 'Copied \u2713' : 'Copy'}</button>
                 </div>
               </section>
             </div>
@@ -152,7 +157,7 @@ function ToolPage({ name }: { name: string }) {
                 <p>ia selects a method for your system and shows the exact commands before anything runs.</p>
                 <div className="setup-command">
                   <code>{command}</code>
-                  <button type="button" onClick={() => void copy(command)}>Copy</button>
+                  <button type="button" className="copy-feedback" onClick={() => void copy(command)}>{copied ? 'Copied \u2713' : 'Copy'}</button>
                 </div>
                 {repo && <p className="setup-note">This is a reviewed alias for github.com/{repo}. It installs the package above; it does not clone or build the repository.</p>}
               </section>

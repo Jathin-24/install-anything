@@ -404,3 +404,51 @@ test('unsubscribe link clears the row and rejects a bad token', async (t) => {
   assert.equal(good.code, 200)
   assert.equal(String(good.body).includes('nsubscribed'), true)
 })
+
+const analytics = (req, res) => adminHandler({ ...req, url: '/api/admin/analytics' }, res)
+
+test('admin analytics requires a session and returns null counts when the table is missing', async (t) => {
+  configure(t, { entries: [], total: 0 })
+  const anonymous = responseMock()
+  await analytics(requestMock({ url: '/api/admin/analytics' }), anonymous)
+  assert.equal(anonymous.code, 401)
+
+  // The default mock returns [] for every REST read with no content-range,
+  // so counts stay null and available is false. That is the safe missing-
+  // table shape the admin page shows as a short note.
+  const response = responseMock()
+  await analytics(requestMock({
+    url: '/api/admin/analytics',
+    authorization: `Bearer ${'x'.repeat(40)}`,
+  }), response)
+  assert.equal(response.code, 200)
+  assert.equal(response.body.available, false)
+  assert.equal(response.body.pageViewsTotal, null)
+  assert.deepEqual(response.body.topCopied, [])
+})
+
+test('admin tool reset needs confirmation and a valid name', async (t) => {
+  configure(t)
+  const authorization = `Bearer ${'x'.repeat(40)}`
+  // A reset must use DELETE with confirmation=reset. The DELETE guard
+  // below is the real check; the save path is covered by the tools tests.
+
+  const badName = responseMock()
+  await adminHandler({
+    method: 'DELETE',
+    url: '/api/admin/tools',
+    headers: { origin: 'https://launch.example', 'content-type': 'application/json', authorization },
+    body: { name: 'Bad Name!', confirmation: 'reset' },
+  }, badName)
+  assert.equal(badName.code, 400)
+
+  const noConfirm = responseMock()
+  await adminHandler({
+    method: 'DELETE',
+    url: '/api/admin/tools',
+    headers: { origin: 'https://launch.example', 'content-type': 'application/json', authorization },
+    body: { name: 'node' },
+  }, noConfirm)
+  assert.equal(noConfirm.code, 400)
+})
+

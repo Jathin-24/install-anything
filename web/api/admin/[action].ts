@@ -507,6 +507,7 @@ const actions: Record<string, (request: APIRequest, response: APIResponse) => Pr
   test: handle_test,
   announce: handle_announce,
   tools: handle_tools,
+  analytics: handle_analytics,
 }
 
 export default async function handler(request: APIRequest, response: APIResponse): Promise<void> {
@@ -550,7 +551,41 @@ async function handle_tools(request: APIRequest, response: APIResponse): Promise
     }
     return
   }
-  if (!requirePost(request, response)) return
+  if (!['POST', 'DELETE'].includes(request.method ?? '')) {
+    response.setHeader('Allow', 'POST, DELETE')
+    adminError(response, 405, 'Use POST to save or DELETE to reset a tool edit.')
+    return
+  }
+  if (request.method === 'DELETE') {
+    const body = readJsonBody(request)
+    if (!body.ok) {
+      adminError(response, body.status, body.error)
+      return
+    }
+    const name = typeof body.value.name === 'string' ? body.value.name.trim().toLowerCase() : ''
+    if (!namePattern.test(name)) {
+      adminError(response, 400, 'Enter a valid tool name.')
+      return
+    }
+    if (body.value.confirmation !== 'reset') {
+      adminError(response, 400, 'Confirm the reset before removing a tool edit.')
+      return
+    }
+    try {
+      const upstream = await supabaseRequest(`/rest/v1/tool_overrides?name=eq.${encodeURIComponent(name)}`, {
+        method: 'DELETE',
+        prefer: 'return=representation',
+      })
+      if (!upstream.ok) throw new Error(`Database delete returned HTTP ${upstream.status}`)
+      const rows: unknown = await upstream.json()
+      const removed = Array.isArray(rows) ? rows.length : 0
+      reply(response, 200, { removed, name })
+    } catch (error) {
+      logBackendFailure('Admin tool reset failed', error)
+      adminError(response, 503, 'The tool edit could not be removed right now.')
+    }
+    return
+  }
   const body = readJsonBodySized(request, 1500000)
   if (!body.ok) {
     adminError(response, body.status, body.error)
@@ -597,3 +632,105 @@ async function handle_tools(request: APIRequest, response: APIResponse): Promise
     adminError(response, 503, 'The tool could not be saved right now.')
   }
 }
+
+// ---- action: analytics ----
+// Simple launch counts from site_events. No email or free text is stored.
+// If the site_events table is not created yet, every count is null and the
+// admin page shows a short "run the migration" note instead of an error.
+async function handle_analytics(request: APIRequest, response: APIResponse): Promise<void> {
+  if (request.method !== 'GET') {
+    response.setHeader('Allow', 'GET')
+    adminError(response, 405, 'Use GET for this endpoint.')
+    return
+  }
+  if (!adminBackendConfigured()) {
+    adminError(response, 503, 'The admin console is not configured yet.')
+    return
+  }
+  const admin = await authenticateAdmin(request)
+  if (!admin.ok) {
+    adminError(response, admin.status, admin.error)
+    return
+  }
+
+  async function countEvents(filter: string): Promise<number | null> {
+    try {
+      const upstream = await supabaseRequest(`/rest/v1/site_events?select=id&${filter}`, {
+        method: 'GET',
+        prefer: 'count=exact',
+      })
+      if (!upstream.ok) return null
+      const match = /\/([0-9]+)$/.exec(upstream.headers.get('content-range') ?? '')
+      return match ? Number(match[1]) : null
+    } catch {
+      return null
+    }
+  }
+
+  async function topTools(eventType: 'copy_command' | 'add_tool'): Promise<{ name: string; count: number }[]> {
+    try {
+      const upstream = await supabaseRequest(
+        `/rest/v1/site_events?select=tool_name&event_type=eq.${eventType}&tool_name=not.is.null&limit=500`,
+        { method: 'GET' },
+      )
+      if (!upstream.ok) return []
+      const rows: unknown = await upstream.json()
+      if (!Array.isArray(rows)) return []
+      const counts = new Map<string, number>()
+      for (const row of rows) {
+        const name = (row as { tool_name?: unknown }).tool_name
+        if (typeof name === 'string' && name) counts.set(name, (counts.get(name) ?? 0) + 1)
+      }
+      return [...counts.entries()]
+        .map(([name, count]) => ({ name, count }))
+        .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+        .slice(0, 10)
+    } catch {
+      return []
+    }
+  }
+
+  const now = new Date()
+  const dayStart = new Date(now)
+  dayStart.setUTCHours(0, 0, 0, 0)
+  const weekStart = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)
+
+  const [pageViewsToday, pageViewsWeek, pageViewsTotal, copiesWeek, addsWeek] = await Promise.all([
+    countEvents(`event_type=eq.page_view&created_at=gte.${encodeURIComponent(dayStart.toISOString())}`),
+    countEvents(`event_type=eq.page_view&created_at=gte.${encodeURIComponent(weekStart.toISOString())}`),
+    countEvents('event_type=eq.page_view'),
+    countEvents(`event_type=eq.copy_command&created_at=gte.${encodeURIComponent(weekStart.toISOString())}`),
+    countEvents(`event_type=eq.add_tool&created_at=gte.${encodeURIComponent(weekStart.toISOString())}`),
+  ])
+
+  // Waitlist total is useful next to the counters.
+  let waitlistCount: number | null = null
+  try {
+    const upstream = await supabaseRequest('/rest/v1/waitlist_submissions?select=id', {
+      method: 'GET',
+      prefer: 'count=exact',
+    })
+    if (upstream.ok) {
+      const match = /\/([0-9]+)$/.exec(upstream.headers.get('content-range') ?? '')
+      waitlistCount = match ? Number(match[1]) : null
+    }
+  } catch {
+    waitlistCount = null
+  }
+
+  const [topCopied, topAdded] = await Promise.all([topTools('copy_command'), topTools('add_tool')])
+  const available = pageViewsTotal !== null
+
+  reply(response, 200, {
+    available,
+    pageViewsToday,
+    pageViewsWeek,
+    pageViewsTotal,
+    copiesWeek,
+    addsWeek,
+    waitlistTotal: waitlistCount,
+    topCopied,
+    topAdded,
+  })
+}
+

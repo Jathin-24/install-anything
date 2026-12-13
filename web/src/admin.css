@@ -90,3 +90,31 @@
 .admin-button { border-radius: 999px; }
 .admin-shell { font-family: var(--sans, system-ui, -apple-system, "Segoe UI", sans-serif); }
 .admin-heading h1, .admin-heading h2 { font-family: var(--serif, Georgia, serif); font-weight: 400; font-size: 26px; }
+
+/* ---------- Complete tool manager + launch analytics ---------- */
+.admin-row-actions { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.admin-site-link { text-decoration: none; display: inline-flex; align-items: center; }
+.admin-sync-note { margin-top: 10px; }
+.admin-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.admin-stat {
+  padding: 16px;
+  border: 1px solid #ffffff1f;
+  border-radius: 14px;
+  background: linear-gradient(160deg, #ffffff10, #ffffff06);
+  box-shadow: inset 0 1px 0 #ffffff12, 0 10px 30px #00000026;
+}
+.admin-stat strong { display: block; font-family: var(--serif, Georgia, serif); font-size: 28px; font-weight: 400; color: #fff; }
+.admin-stat span { color: #a8a3c8; font-size: 11px; }
+.admin-top-lists { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.admin-top-lists h3 { margin: 0 0 8px; color: #fff; font-size: 14px; }
+.admin-top-lists ul { margin: 0; padding-left: 18px; color: #d7d2f0; font-size: 12px; line-height: 1.8; }
+@media (max-width: 700px) {
+  .admin-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin-top-lists { grid-template-columns: 1fr; }
+}
+

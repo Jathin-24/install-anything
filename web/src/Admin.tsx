@@ -22,6 +22,30 @@ type Entry = {
 type Page = { page: number; limit: number; total: number; hasMore: boolean; sentToday: number | null; entries: Entry[] }
 type SendSummary = { claimed: number; sent: number; failed: number; hasMore: boolean; errors?: { email: string; error?: string }[] }
 
+type Analytics = {
+  available: boolean
+  pageViewsToday: number | null
+  pageViewsWeek: number | null
+  pageViewsTotal: number | null
+  copiesWeek: number | null
+  addsWeek: number | null
+  waitlistTotal: number | null
+  topCopied: { name: string; count: number }[]
+  topAdded: { name: string; count: number }[]
+}
+
+type PresetLite = { name: string; description: string; methods?: unknown[] }
+type CatalogTool = {
+  name: string
+  description: string
+  source: 'preset' | 'custom'
+  override: ToolOverride | null
+  hidden: boolean
+  imageUrl: string | null
+  command: string | null
+  updatedAt: string | null
+}
+
 const tokenKey = 'ia-admin-token'
 
 async function api<T>(path: string, token: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
@@ -83,9 +107,61 @@ function AdminConsole() {
   const [savingTool, setSavingTool] = useState(false)
   const [toolError, setToolError] = useState('')
   const [toolEdits, setToolEdits] = useState<ToolOverride[]>([])
+  const [catalogTools, setCatalogTools] = useState<CatalogTool[]>([])
+  const [catalogNote, setCatalogNote] = useState('')
+  const [resettingTool, setResettingTool] = useState('')
+  const [analytics, setAnalytics] = useState<Analytics | null>(null)
+  const [analyticsError, setAnalyticsError] = useState('')
 
   const loadTools = useCallback(async () => {
-    try { setToolEdits([...(await fetchToolOverrides()).values()]) } catch { /* keep empty */ }
+    try {
+      const overrides = [...(await fetchToolOverrides()).values()]
+      setToolEdits(overrides)
+      let presets: PresetLite[] = []
+      try {
+        const response = await fetch('/data/presets.json')
+        if (response.ok) presets = (await response.json()) as PresetLite[]
+      } catch { /* built-in list is optional */ }
+      const byName = new Map<string, CatalogTool>()
+      for (const preset of presets) {
+        const override = overrides.find((row) => row.name === preset.name) ?? null
+        byName.set(preset.name, {
+          name: preset.name,
+          description: override?.description ?? preset.description,
+          source: 'preset',
+          override,
+          hidden: Boolean(override?.hidden),
+          imageUrl: override?.image_url ?? null,
+          command: override?.command ?? null,
+          updatedAt: override?.updated_at ?? null,
+        })
+      }
+      for (const override of overrides) {
+        if (!byName.has(override.name)) {
+          byName.set(override.name, {
+            name: override.name,
+            description: override.description ?? '',
+            source: 'custom',
+            override,
+            hidden: override.hidden,
+            imageUrl: override.image_url,
+            command: override.command,
+            updatedAt: override.updated_at ?? null,
+          })
+        }
+      }
+      setCatalogTools([...byName.values()].sort((a, b) => a.name.localeCompare(b.name)))
+    } catch { /* keep empty */ }
+  }, [])
+
+  const loadAnalytics = useCallback(async (currentToken: string) => {
+    try {
+      const result = await api<Analytics>('/api/admin/analytics', currentToken)
+      setAnalytics(result)
+      setAnalyticsError('')
+    } catch (error) {
+      setAnalyticsError(error instanceof Error ? error.message : 'Analytics could not be loaded.')
+    }
   }, [])
 
   const signOut = useCallback(() => {
@@ -116,7 +192,7 @@ function AdminConsole() {
     let active = true
     void api<{ email: string }>('/api/admin/session', token)
       .then(() => {
-        if (active) { void loadPage(token, 1); void loadTools() }
+        if (active) { void loadPage(token, 1); void loadTools(); void loadAnalytics(token) }
       })
       .catch(() => {
         if (active) signOut()
@@ -124,7 +200,7 @@ function AdminConsole() {
     return () => {
       active = false
     }
-  }, [token, loadPage, loadTools, signOut])
+  }, [token, loadPage, loadTools, loadAnalytics, signOut])
 
   async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -229,23 +305,47 @@ function AdminConsole() {
         method: 'POST',
         body: { name: toolName.trim().toLowerCase(), image_url: toolImage.trim() || null, description: toolDescription.trim() || null, command: toolCommand.trim() || null, hidden: toolHidden },
       })
-      setNotice('Saved ' + result.saved.name + '. The website shows it now.')
+      setNotice('Saved ' + result.saved.name + '. The site syncs within about five minutes.')
+      setCatalogNote('Saved. The public tool list refreshes within about five minutes; use View site after that to check.')
+      setToolName(result.saved.name)
       await loadTools()
     } catch (error) {
       setToolError(error instanceof Error ? error.message : 'The tool could not be saved.')
     } finally { setSavingTool(false) }
   }
 
-  function editTool(row: ToolOverride) {
-    setToolName(row.name)
-    setToolImage(row.image_url ?? '')
-    setToolImageName(row.image_url?.startsWith('data:') ? 'Uploaded image' : '')
-    setToolDescription(row.description ?? '')
-    setToolCommand(row.command ?? '')
-    setToolHidden(row.hidden)
+  function editCatalogTool(tool: CatalogTool) {
+    setToolName(tool.name)
+    setToolImage(tool.imageUrl ?? '')
+    setToolImageName(tool.imageUrl?.startsWith('data:') ? 'Uploaded image' : '')
+    setToolDescription(tool.override?.description ?? tool.description)
+    setToolCommand(tool.command ?? '')
+    setToolHidden(tool.hidden)
     setToolError('')
-    document.getElementById('tool-editor')?.scrollIntoView({ behavior: 'smooth' })
+    setCatalogNote('')
+    document.getElementById('tool-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
+
+  async function resetTool(tool: CatalogTool) {
+    if (!tool.override) return
+    if (!window.confirm('Remove the saved edit for ' + tool.name + '? The built-in preset will show again.')) return
+    setResettingTool(tool.name)
+    setToolError('')
+    setNotice('')
+    try {
+      await api<{ removed: number; name: string }>('/api/admin/tools', token, {
+        method: 'DELETE',
+        body: { name: tool.name, confirmation: 'reset' },
+      })
+      setNotice(tool.source === 'preset' ? 'Reset ' + tool.name + ' to the built-in preset.' : 'Removed custom tool ' + tool.name + '.')
+      await loadTools()
+    } catch (error) {
+      setToolError(error instanceof Error ? error.message : 'The tool edit could not be removed.')
+    } finally {
+      setResettingTool('')
+    }
+  }
+
 
   async function sendAnnouncement() {
     if (!confirmed) return
@@ -360,7 +460,9 @@ function AdminConsole() {
         </section>
 
         <section className="admin-section" id="tool-editor">
-          <div className="admin-heading"><div><h2>Tools on the website</h2><p>Change one tool at a time. Upload an image file or paste an https image link. The install command is only words on the page; the real package IDs stay in the reviewed preset files and cannot be changed here.</p></div></div>
+          <div className="admin-heading"><div><h2>Tools on the website</h2><p>Every tool below is on the live site. Pick Edit to change its image, description, displayed command, or hide it. Pick New tool to add one. Saves sync to the site within about five minutes (the public list is cached for five minutes). The install command is only words on the page; the real package IDs stay in the reviewed preset files and cannot be changed here.</p></div>
+            <button className="admin-button quiet" type="button" onClick={() => { setToolName(''); setToolImage(''); setToolImageName(''); setToolDescription(''); setToolCommand(''); setToolHidden(false); setToolError(''); document.getElementById('tool-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}>New tool</button>
+          </div>
           <form className="admin-card" onSubmit={(event) => void saveTool(event)}>
             <label>Tool name<input required maxLength={40} value={toolName} onChange={(event) => setToolName(event.target.value.toLowerCase())} placeholder="node" /></label>
             <label>Image file <span className="admin-meta">(PNG, JPG, GIF, WebP or SVG, under 900 KB)</span><input type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml" onChange={(event) => onToolFile(event.target.files?.[0] ?? null)} /></label>
@@ -373,16 +475,69 @@ function AdminConsole() {
             <button className="admin-button" type="submit" disabled={savingTool}>{savingTool ? 'Saving…' : 'Save tool'}</button>
             {toolError && <p className="admin-error" role="alert">{toolError}</p>}
           </form>
-          {toolEdits.length > 0 && (
-            <div className="admin-table-wrap admin-tools-table">
-              <table className="admin-table"><thead><tr><th>Tool</th><th>Image</th><th>Description</th><th>Command shown</th><th>Hidden</th><th /></tr></thead>
-              <tbody>{toolEdits.map((row) => (
-                <tr key={row.name}><td><span className="admin-tool-cell"><ToolIcon name={row.name} imageUrl={row.image_url} />{row.name}</span></td>
-                <td>{row.image_url ? (row.image_url.startsWith('data:') ? 'Uploaded file' : 'Link') : 'Default logo'}</td>
-                <td>{row.description ?? '—'}</td><td>{row.command ?? '—'}</td><td>{row.hidden ? 'yes' : 'no'}</td>
-                <td><button className="admin-button quiet" type="button" onClick={() => editTool(row)}>Edit</button></td></tr>
-              ))}</tbody></table>
-            </div>
+          {catalogNote && <p className="admin-meta admin-sync-note">{catalogNote}</p>}
+          <div className="admin-table-wrap admin-tools-table">
+            <table className="admin-table"><thead><tr><th>Tool</th><th>Source</th><th>Description</th><th>Command shown</th><th>Status</th><th>Updated</th><th /></tr></thead>
+            <tbody>
+              {catalogTools.map((tool) => (
+                <tr key={tool.name}>
+                  <td><span className="admin-tool-cell"><ToolIcon name={tool.name} imageUrl={tool.imageUrl} />{tool.name}</span></td>
+                  <td>{tool.source === 'preset' ? 'Built-in preset' : 'Added by you'}</td>
+                  <td>{tool.description || '—'}</td>
+                  <td>{tool.command ?? '—'}</td>
+                  <td>{tool.hidden ? <span className="status-chip status-failed">hidden</span> : tool.override ? <span className="status-chip status-sent">customised</span> : <span className="status-chip status-pending">default</span>}</td>
+                  <td>{tool.updatedAt ? formatDate(tool.updatedAt) : '—'}</td>
+                  <td>
+                    <span className="admin-row-actions">
+                      <button className="admin-button quiet" type="button" onClick={() => editCatalogTool(tool)}>Edit</button>
+                      <a className="admin-button quiet admin-site-link" href={'/tools/' + tool.name} target="_blank" rel="noreferrer">View site</a>
+                      {tool.override && (
+                        <button className="admin-button quiet" type="button" disabled={resettingTool === tool.name} onClick={() => void resetTool(tool)}>{resettingTool === tool.name ? 'Removing…' : tool.source === 'preset' ? 'Reset' : 'Remove'}</button>
+                      )}
+                      {tool.hidden && <span className="admin-meta"> hidden from catalog</span>}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+              {catalogTools.length === 0 && (
+                <tr><td colSpan={7} className="admin-empty">No tools loaded yet. The built-in catalog loads from /data/presets.json; if this stays empty, check that file is deployed.</td></tr>
+              )}
+            </tbody></table>
+          </div>
+          {toolEdits.length > 0 && <p className="admin-meta">{toolEdits.length} saved edit(s). Hiding a preset tool keeps its tool page but removes it from the catalog list.</p>}
+        </section>
+
+        <section className="admin-section" id="analytics">
+          <div className="admin-heading">
+            <div><h2>Launch analytics</h2><p>Simple counts only: page views, copied commands, and tools added to workspaces. No email, name, or free text is stored in these counters.</p></div>
+            <button className="admin-button quiet" type="button" onClick={() => void loadAnalytics(token)}>Refresh</button>
+          </div>
+          {analyticsError && <p className="admin-error" role="alert">{analyticsError}</p>}
+          {!analytics && !analyticsError && <p className="admin-meta">Loading counts…</p>}
+          {analytics && !analytics.available && (
+            <p className="admin-notice">Counters are not live yet. Run <code>20260501000000_site_events.sql</code> in the Supabase SQL Editor, then refresh. The waitlist table above still works.</p>
+          )}
+          {analytics && analytics.available && (
+            <>
+              <div className="admin-stats">
+                <div className="admin-stat"><strong>{analytics.pageViewsToday ?? '—'}</strong><span>Page views today</span></div>
+                <div className="admin-stat"><strong>{analytics.pageViewsWeek ?? '—'}</strong><span>Page views · 7 days</span></div>
+                <div className="admin-stat"><strong>{analytics.pageViewsTotal ?? '—'}</strong><span>Page views total</span></div>
+                <div className="admin-stat"><strong>{analytics.copiesWeek ?? '—'}</strong><span>Commands copied · 7 days</span></div>
+                <div className="admin-stat"><strong>{analytics.addsWeek ?? '—'}</strong><span>Tools added · 7 days</span></div>
+                <div className="admin-stat"><strong>{page?.total ?? analytics.waitlistTotal ?? '—'}</strong><span>Waitlist sign-ups</span></div>
+              </div>
+              <div className="admin-top-lists">
+                <div>
+                  <h3>Most copied (recent)</h3>
+                  {analytics.topCopied.length ? <ul>{analytics.topCopied.map((item) => <li key={item.name}>{item.name} · {item.count}</li>)}</ul> : <p className="admin-meta">No copies yet.</p>}
+                </div>
+                <div>
+                  <h3>Most added to workspaces</h3>
+                  {analytics.topAdded.length ? <ul>{analytics.topAdded.map((item) => <li key={item.name}>{item.name} · {item.count}</li>)}</ul> : <p className="admin-meta">No adds yet.</p>}
+                </div>
+              </div>
+            </>
           )}
         </section>
 

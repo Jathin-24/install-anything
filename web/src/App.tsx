@@ -5,6 +5,7 @@ import { LogoMark } from './Logo.tsx'
 import { ToolIcon } from './ToolIcon.tsx'
 import { installCommand } from './toolIcons.ts'
 import { fetchToolOverrides, type ToolOverride } from './lib/tools.ts'
+import { trackEvent } from './lib/track.ts'
 
 type Probe = { command: string[]; version_regex?: string }
 type OperatingSystem = 'linux' | 'darwin' | 'windows'
@@ -87,6 +88,13 @@ function initialTab(): Tab {
   return hash === 'community' || hash === 'workspace' || hash === 'author' ? hash : 'discover'
 }
 
+const tabHashes: Record<Tab, string> = {
+  discover: 'discover',
+  workspace: 'workspace',
+  author: 'author',
+  community: 'community',
+}
+
 function detectedOperatingSystem(): OperatingSystem {
   const agent = navigator.userAgent
   if (/Windows/i.test(agent)) return 'windows'
@@ -112,6 +120,7 @@ function App() {
   const [methods, setMethods] = useState([{ manager: 'winget', packages: '' }])
   const [notice, setNotice] = useState('')
   const [overrides, setOverrides] = useState<Map<string, ToolOverride>>(new Map())
+  const [copiedCommand, setCopiedCommand] = useState('')
 
   useEffect(() => {
     let active = true
@@ -243,13 +252,43 @@ function App() {
     setMethods((current) => current.filter((_, i) => i !== index))
   }
 
-  async function copy(value: string) {
+  async function copy(value: string, toolName?: string) {
     try {
       await navigator.clipboard.writeText(value)
-      setNotice('Copied to clipboard.')
+      setCopiedCommand(value)
+      window.setTimeout(() => setCopiedCommand((current) => (current === value ? '' : current)), 1200)
+      setNotice('Copied — paste it in your terminal.')
+      trackEvent('copy_command', toolName)
     } catch {
       setNotice('Clipboard access is unavailable. Select and copy the command shown.')
     }
+  }
+
+  function copyLabel(value: string): string {
+    return copiedCommand === value ? 'Copied ✓' : 'Copy'
+  }
+
+  /** Change tab and move the screen to it. Before, only the tab changed,
+   *  so a button below the fold looked like it did nothing. */
+  function goToTab(tab: Tab) {
+    setActiveTab(tab)
+    const hash = tabHashes[tab]
+    if (window.location.hash.slice(1) !== hash) {
+      window.history.pushState(null, '', `#${hash}`)
+    }
+    // Wait for the tab to render, then scroll. Retry a few times because
+    // fonts and icons can still move the page after the first try, and stop
+    // as soon as the section is at the top of the screen.
+    window.requestAnimationFrame(() => {
+      for (const delay of [30, 180, 400, 700]) {
+        window.setTimeout(() => {
+          const el = document.getElementById('main-content')
+          if (el && el.getBoundingClientRect().top > 24) {
+            el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+          }
+        }, delay)
+      }
+    })
   }
 
   function download(filename: string, value: string) {
@@ -272,6 +311,7 @@ function App() {
     }
     setWorkspaceTools((current) => [...current, { name }])
     setNotice(`Added ${preset.name} to the workspace.`)
+    trackEvent('add_tool', name)
   }
 
   function updateWorkspaceVersion(name: string, version: string) {
@@ -304,10 +344,10 @@ function App() {
           <span className="brand-word">install <em>anything</em></span>
         </a>
         <nav className="nav-tabs" aria-label="Main navigation">
-          <button className={activeTab === 'discover' ? 'nav-tab active' : 'nav-tab'} onClick={() => setActiveTab('discover')}>Discover</button>
-          <button className={activeTab === 'workspace' ? 'nav-tab active' : 'nav-tab'} onClick={() => setActiveTab('workspace')}>Workspaces</button>
-          <button className={activeTab === 'author' ? 'nav-tab active' : 'nav-tab'} onClick={() => setActiveTab('author')}>Create a template</button>
-          <button className={activeTab === 'community' ? 'nav-tab active' : 'nav-tab'} onClick={() => setActiveTab('community')}>Community</button>
+          <button className={activeTab === 'discover' ? 'nav-tab active' : 'nav-tab'} onClick={() => goToTab('discover')}>Discover</button>
+          <button className={activeTab === 'workspace' ? 'nav-tab active' : 'nav-tab'} onClick={() => goToTab('workspace')}>Workspaces</button>
+          <button className={activeTab === 'author' ? 'nav-tab active' : 'nav-tab'} onClick={() => goToTab('author')}>Create a template</button>
+          <button className={activeTab === 'community' ? 'nav-tab active' : 'nav-tab'} onClick={() => goToTab('community')}>Community</button>
         </nav>
         <a className="github-link" href="https://github.com/Jathin-24/install-anything" target="_blank" rel="noreferrer">GitHub <span aria-hidden="true">↗</span></a>
       </header>
@@ -318,8 +358,8 @@ function App() {
             <h1>Every CLI. Every OS.<br /><span>One safe install plan.</span></h1>
             <p>Install the ia CLI once. After that, ia installs any reviewed tool and shows the exact package-manager command for your OS before anything runs.</p>
             <div className="hero-actions">
-              <button className="button primary" onClick={() => setActiveTab('community')}>Join the launch waitlist <span aria-hidden="true">→</span></button>
-              <button className="button ghost" onClick={() => setActiveTab('discover')}>Explore the catalog <span aria-hidden="true">↓</span></button>
+              <button className="button primary" onClick={() => goToTab('community')}>Join the launch waitlist <span aria-hidden="true">→</span></button>
+              <button className="button ghost" onClick={() => goToTab('discover')}>Explore the catalog <span aria-hidden="true">↓</span></button>
             </div>
             <p className="hero-platforms">Windows · macOS · Linux — one reviewed plan per OS</p>
             <div className="hero-trust">
@@ -360,7 +400,7 @@ function App() {
               <div key={target.id}>
                 <div className="setup-command">
                   <code>{target.command}</code>
-                  <button type="button" onClick={() => void copy(target.command)}>Copy</button>
+                  <button type="button" className="copy-feedback" onClick={() => void copy(target.command)}>{copyLabel(target.command)}</button>
                 </div>
                 <p className="setup-note">{target.note}</p>
               </div>
@@ -395,7 +435,7 @@ function App() {
                   <p>Search the catalog and copy the command from any card. ia finds the matching package manager and shows the exact package ID for your OS.</p>
                   <div className="setup-command">
                     <code>ia install gh:nodejs/node</code>
-                    <button type="button" onClick={() => void copy('ia install gh:nodejs/node')}>Copy</button>
+                    <button type="button" className="copy-feedback" onClick={() => void copy('ia install gh:nodejs/node', 'node')}>{copyLabel('ia install gh:nodejs/node')}</button>
                   </div>
                   <p className="setup-note">Also works for a built-in preset: <code>ia install docker</code></p>
                 </article>
@@ -405,7 +445,7 @@ function App() {
                   <p>Pick several tools in Workspaces, download the file, then install them together in one reviewed plan.</p>
                   <div className="setup-command">
                     <code>ia workspace install ia.workspace.json</code>
-                    <button type="button" onClick={() => void copy('ia workspace install ia.workspace.json')}>Copy</button>
+                    <button type="button" className="copy-feedback" onClick={() => void copy('ia workspace install ia.workspace.json')}>{copyLabel('ia workspace install ia.workspace.json')}</button>
                   </div>
                   <p className="setup-note">Every step is shown first, and nothing runs until you approve it.</p>
                 </article>
@@ -468,7 +508,7 @@ function App() {
                         </div>
                         <p className="install-options-note">Run the command above with ia; it selects a matching method and shows the exact plan for your system before you approve.</p>
                       </details>}
-                      <div className="card-command"><code>{command}</code><button onClick={() => void copy(command)} aria-label={`Copy ${command}`}>Copy</button></div>
+                      <div className="card-command"><code>{command}</code><button className="copy-feedback" onClick={() => void copy(command, preset.name)} aria-label={`Copy ${command}`}>{copyLabel(command)}</button></div>
                     </article>
                   )
                 })}
@@ -476,12 +516,12 @@ function App() {
                   <div className="empty-state">
                     <p>No reviewed recipe matches {osFilter === 'all' ? 'that search' : `that search for ${operatingSystemLabels[osFilter]}`}.</p>
                     <p>A recipe becomes installable only after a maintainer verifies its official install sources and package IDs. Request the project and it can be reviewed for the catalog.</p>
-                    <button className="button primary" onClick={() => setActiveTab('community')}>Request a project recipe <span aria-hidden="true">↓</span></button>
+                    <button className="button primary" onClick={() => goToTab('community')}>Request a project recipe <span aria-hidden="true">↓</span></button>
                   </div>
                 )}
               </div>
             )}
-            <div className="catalog-note"><span className="note-icon">i</span><p>The catalog is shipped with ia releases and reviewed through GitHub pull requests. A project slug only works if it has an approved mapping; ia never runs a repository's install script. Missing a project? <button className="text-button" onClick={() => setActiveTab('community')}>Request a recipe</button>.</p></div>
+            <div className="catalog-note"><span className="note-icon">i</span><p>The catalog is shipped with ia releases and reviewed through GitHub pull requests. A project slug only works if it has an approved mapping; ia never runs a repository's install script. Missing a project? <button className="text-button" onClick={() => goToTab('community')}>Request a recipe</button>.</p></div>
           </section>
         )}
 
@@ -496,8 +536,8 @@ function App() {
                 <label>Workspace name<input value={workspaceName} onChange={(event) => setWorkspaceName(event.target.value.toLowerCase())} placeholder="student-toolkit" maxLength={40} /></label>
                 {!workspaceNameValid && <span className="field-error">Use lowercase letters, numbers, and hyphens; start with a letter or number.</span>}
                 <label>Description <span className="optional">(optional)</span><textarea value={workspaceDescription} onChange={(event) => setWorkspaceDescription(event.target.value)} placeholder="A starter environment for the project team." maxLength={240} rows={3} /></label>
-                <div className="selected-heading"><h3>Selected tools</h3><button className="text-button" onClick={() => setActiveTab('discover')}>＋ Add tools</button></div>
-                {workspaceTools.length === 0 ? <div className="selection-empty"><span>＋</span><p>Your workspace is empty.</p><button className="text-button" onClick={() => setActiveTab('discover')}>Browse the catalog</button></div> : (
+                <div className="selected-heading"><h3>Selected tools</h3><button className="text-button" onClick={() => goToTab('discover')}>＋ Add tools</button></div>
+                {workspaceTools.length === 0 ? <div className="selection-empty"><span>＋</span><p>Your workspace is empty.</p><button className="text-button" onClick={() => goToTab('discover')}>Browse the catalog</button></div> : (
                   <div className="selected-list">
                     {workspaceTools.map((tool) => {
                       const preset = presets.find((item) => item.name === tool.name)
@@ -517,7 +557,7 @@ function App() {
               <div className="workspace-preview">
                 <div className="preview-heading"><span><i /> ia.workspace.json</span><span className="preview-language">JSON</span></div>
                 <pre><code>{workspaceJson}</code></pre>
-                <div className="run-command"><span>Then run in your project:</span><code>ia workspace install ia.workspace.json</code><button onClick={() => void copy('ia workspace install ia.workspace.json')}>Copy</button></div>
+                <div className="run-command"><span>Then run in your project:</span><code>ia workspace install ia.workspace.json</code><button className="copy-feedback" onClick={() => void copy('ia workspace install ia.workspace.json')}>{copyLabel('ia workspace install ia.workspace.json')}</button></div>
                 <div className="preview-footnote">The CLI validates every tool and asks before each installation. Workspace files contain no credentials.</div>
               </div>
             </div>
@@ -546,7 +586,7 @@ function App() {
               <div className="workspace-preview">
                 <div className="preview-heading"><span><i /> custom-preset.json</span><span className="preview-language">PREVIEW</span></div>
                 <pre><code>{generatedPreset ? JSON.stringify(generatedPreset, null, 2) : '{\n  "schema": 1,\n  "name": "...",\n  "detect": [...],\n  "methods": [...]\n}'}</code></pre>
-                <div className="run-command"><span>Validate and try locally:</span><code>ia presets validate custom-preset.json</code><button onClick={() => void copy('ia presets validate custom-preset.json')}>Copy</button></div>
+                <div className="run-command"><span>Validate and try locally:</span><code>ia presets validate custom-preset.json</code><button className="copy-feedback" onClick={() => void copy('ia presets validate custom-preset.json')}>{copyLabel('ia presets validate custom-preset.json')}</button></div>
                 <button className="button primary full-button" disabled={!generatedPreset} onClick={() => generatedPreset && download(`${presetName}.json`, JSON.stringify(generatedPreset, null, 2))}>Download preset JSON <span aria-hidden="true">↓</span></button>
                 <div className="preview-footnote">This is a local draft, not a published community recipe. Submit a pull request for review; do not include install scripts.</div>
               </div>
@@ -580,7 +620,7 @@ function App() {
           <p>One small CLI. Every reviewed tool. No silent scripts, no guessing, no surprises — you approve every command before it runs.</p>
         </div>
         <div className="launch-cta-actions">
-          <button className="button primary" onClick={() => setActiveTab('community')}>Join the launch waitlist <span aria-hidden="true">→</span></button>
+          <button className="button primary" onClick={() => goToTab('community')}>Join the launch waitlist <span aria-hidden="true">→</span></button>
           <a className="button ghost" href="/quickstart">Read the quickstart <span aria-hidden="true">↗</span></a>
         </div>
       </section>

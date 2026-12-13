@@ -8,7 +8,11 @@ export type ToolOverride = {
   description: string | null
   command: string | null
   hidden: boolean
+  updated_at?: string | null
+  updated_by?: string | null
 }
+
+export type ToolOverrideRow = ToolOverride & { updated_at?: string | null; updated_by?: string | null }
 
 export async function fetchToolOverrides(): Promise<Map<string, ToolOverride>> {
   try {
