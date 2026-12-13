@@ -359,3 +359,11 @@ Owner steps still open:
   mail works to verified destinations. Sending to arbitrary waitlist
   addresses still needs Workers Paid; until then only verified addresses
   receive mail. Brave/IP prompt is Brevo noise and is ignored.
+- Owner chose Brevo for launch (free, sends to any person). Code now tries
+  Brevo first, Cloudflare as fallback. The old Brevo key is dead ("Key not
+  found", then IP blocks). Owner must create a new API key in Brevo, replace
+  BREVO_API_KEY in Vercel, and authenticate aquaries.dev in Brevo (Brevo
+  DKIM TXT record). Brevo "unrecognised IP" comes from Vercel server IPs;
+  Brevo docs say IP whitelist is not required for server/CLI calls, only for
+  the browser playground - if it recurs, authorize the IP from the Brevo
+  email once. Sender stays hello@install-anything.aquaries.dev.

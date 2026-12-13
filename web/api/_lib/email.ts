@@ -1,7 +1,7 @@
 /** Shared email delivery for the launch message and the confirmation mail.
- *  Provider order: Cloudflare Email Sending first (the site domain, sent from
- *  the owner's own domain), then Brevo as a fallback. Both need the same
- *  WAITLIST_FROM_* sender settings. */
+ *  Provider order: Brevo first (free, can send to any person), then
+ *  Cloudflare Email Sending as a fallback (free plan reaches only verified
+ *  destination addresses). Both use the same WAITLIST_FROM_* sender. */
 
 export function senderAddress(value: string): string {
   const match = /<([^<>]+)>/.exec(value)
@@ -109,8 +109,9 @@ async function sendViaBrevo(to: string, subject: string, text: string, from: str
 }
 
 /**
- * Send one plain-text message. Cloudflare Email Sending is tried first;
- * Brevo is the fallback when Cloudflare is not configured or fails.
+ * Send one plain-text message. Brevo is tried first so any waitlist person
+ * can receive mail on the free plan. Cloudflare is the fallback and reaches
+ * only verified destination addresses on the free plan.
  * Throws a short, non-secret error when no provider can attempt delivery.
  */
 export async function sendEmail(to: string, subject: string, text: string): Promise<void> {
@@ -120,19 +121,20 @@ export async function sendEmail(to: string, subject: string, text: string): Prom
   const from = senderAddress(fromRaw)
 
   const errors: string[] = []
-  const cloudflareReady = Boolean(process.env.CLOUDFLARE_API_TOKEN && process.env.CLOUDFLARE_ACCOUNT_ID)
-  // When Cloudflare is configured it is the only provider tried. Brevo
-  // rejects server IPs and its key is invalid, so a fallback only adds noise.
-  if (cloudflareReady) {
-    await sendViaCloudflare(to, subject, text, from, fromName)
-    return
-  }
   if (process.env.BREVO_API_KEY) {
     try {
       await sendViaBrevo(to, subject, text, from, fromName)
       return
     } catch (error) {
       errors.push(error instanceof Error ? error.message : 'Brevo email failed')
+    }
+  }
+  if (process.env.CLOUDFLARE_API_TOKEN && process.env.CLOUDFLARE_ACCOUNT_ID) {
+    try {
+      await sendViaCloudflare(to, subject, text, from, fromName)
+      return
+    } catch (error) {
+      errors.push(error instanceof Error ? error.message : 'Cloudflare email failed')
     }
   }
   throw new Error(errors.join('; ') || 'Email delivery is not configured')
