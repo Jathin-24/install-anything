@@ -121,13 +121,11 @@ export async function sendEmail(to: string, subject: string, text: string): Prom
 
   const errors: string[] = []
   const cloudflareReady = Boolean(process.env.CLOUDFLARE_API_TOKEN && process.env.CLOUDFLARE_ACCOUNT_ID)
+  // When Cloudflare is configured it is the only provider tried. Brevo
+  // rejects server IPs and its key is invalid, so a fallback only adds noise.
   if (cloudflareReady) {
-    try {
-      await sendViaCloudflare(to, subject, text, from, fromName)
-      return
-    } catch (error) {
-      errors.push(error instanceof Error ? error.message : 'Cloudflare email failed')
-    }
+    await sendViaCloudflare(to, subject, text, from, fromName)
+    return
   }
   if (process.env.BREVO_API_KEY) {
     try {
