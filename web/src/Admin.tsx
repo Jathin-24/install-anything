@@ -272,7 +272,7 @@ function AdminConsole() {
   if (!token) {
     return (
       <div className="admin-shell admin-signin">
-        <div className="admin-brand"><LogoMark size={34} /><span>install anything · admin</span></div>
+        <div className="admin-brand"><LogoMark size={38} /><span className="brand-word">install <em>anything</em> · admin</span></div>
         <form className="admin-card" onSubmit={(event) => void signIn(event)}>
           <h1>Sign in</h1>
           <p>This console is invite-only. Accounts are created manually by the maintainer.</p>
@@ -289,7 +289,7 @@ function AdminConsole() {
   return (
     <div className="admin-shell">
       <header className="admin-topbar">
-        <div className="admin-brand"><LogoMark size={34} /><span>install anything · admin</span></div>
+        <div className="admin-brand"><LogoMark size={38} /><span className="brand-word">install <em>anything</em> · admin</span></div>
         <div className="admin-topbar-actions">
           <button type="button" onClick={() => void exportCsv()}>Export CSV</button>
           <button type="button" disabled={testing} onClick={() => void sendTest()}>{testing ? 'Sending…' : 'Send test'}</button>

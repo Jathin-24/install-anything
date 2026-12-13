@@ -373,3 +373,11 @@ Owner steps still open:
   NOT live in Vercel yet, or the old key was edited in place. Vercel env list
   still shows BREVO_API_KEY created 4h ago. Owner must replace the value in
   Vercel with a freshly created key, then redeploy and retest.
+- Premium launch pass (Dec 2026): new filled-arrow logo on a violet
+  gradient squircle (Logo.tsx + favicon + social card), italic-serif
+  wordmark "install anything", layered hero glow, glass install panel,
+  gradient pill buttons, glass cards, launch closing band with the logo,
+  premium polish on tool/quickstart/help/admin pages. Checked: lint 0,
+  typecheck pass, build pass, screenshots at desktop + tool page.
+  Mail unchanged (Brevo first). Rate-limit window reset pending for the
+  final live waitlist test.

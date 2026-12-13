@@ -1,12 +1,36 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
-  <rect width="1200" height="630" fill="#f8faf7"/>
-  <circle cx="1020" cy="80" r="290" fill="none" stroke="#e4ebe3" stroke-width="2"/>
-  <circle cx="230" cy="620" r="350" fill="none" stroke="#e4ebe3" stroke-width="2"/>
-  <rect x="104" y="118" width="68" height="68" rx="18" fill="#287344"/>
-  <text x="138" y="164" fill="#fff" font-family="monospace" font-size="30" font-weight="700" text-anchor="middle">ia</text>
-  <text x="104" y="300" fill="#17231b" font-family="Arial, sans-serif" font-size="72" font-weight="700" letter-spacing="-4">One setup.</text>
-  <text x="104" y="390" fill="#287344" font-family="Arial, sans-serif" font-size="72" font-weight="700" letter-spacing="-4">Any environment.</text>
-  <text x="108" y="468" fill="#68736b" font-family="Arial, sans-serif" font-size="25">Reviewed recipes · Portable workspaces · Transparent installs</text>
-  <rect x="104" y="526" width="280" height="52" rx="10" fill="#17231b"/>
-  <text x="244" y="560" fill="#d8e6db" font-family="monospace" font-size="18" text-anchor="middle">install-anything</text>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1c0f45"/>
+      <stop offset="60%" stop-color="#120a2e"/>
+      <stop offset="100%" stop-color="#0a0716"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.85" cy="0.05" r="0.9">
+      <stop offset="0%" stop-color="#7a4bff" stop-opacity="0.55"/>
+      <stop offset="55%" stop-color="#4a25b8" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#4a25b8" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="mark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#4c26c9"/>
+      <stop offset="100%" stop-color="#180b3d"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <rect width="1200" height="630" fill="url(#glow)"/>
+  <circle cx="1060" cy="70" r="300" fill="none" stroke="#ffffff" stroke-opacity="0.08" stroke-width="1.5"/>
+  <circle cx="1060" cy="70" r="215" fill="none" stroke="#ffffff" stroke-opacity="0.05" stroke-width="1.5"/>
+  <g>
+    <rect x="96" y="86" width="84" height="84" rx="21" fill="url(#mark)"/>
+    <rect x="97" y="87" width="82" height="82" rx="20" fill="none" stroke="#ffffff" stroke-opacity="0.2" stroke-width="1.5"/>
+    <path d="M133.8 104h8.4v23l6.7-6.7 5 5-15.9 15.9-15.9-15.9 5-5 6.7 6.7V104Z" fill="#ffffff"/>
+    <path d="M112.8 144h10.8v5.4h21.6V144h10.8v11.4a7.8 7.8 0 0 1-7.8 7.8h-27.6a7.8 7.8 0 0 1-7.8-7.8V144Z" fill="#a78bfa"/>
+  </g>
+  <text x="204" y="126" fill="#f5f2ff" font-family="Arial, Helvetica, sans-serif" font-size="27" font-weight="700" letter-spacing="-0.5">install anything</text>
+  <text x="204" y="158" fill="#a8a3c8" font-family="Arial, Helvetica, sans-serif" font-size="16">install-anything.aquaries.dev</text>
+  <text x="96" y="312" fill="#ffffff" font-family="Georgia, 'Times New Roman', serif" font-size="84" letter-spacing="-2">Every CLI. Every OS.</text>
+  <text x="96" y="404" fill="#c9b6ff" font-family="Georgia, 'Times New Roman', serif" font-size="84" letter-spacing="-2">One safe install plan.</text>
+  <text x="100" y="474" fill="#b3add6" font-family="Arial, Helvetica, sans-serif" font-size="25">Reviewed recipes · Portable workspaces · Transparent installs</text>
+  <rect x="96" y="516" width="330" height="56" rx="28" fill="#ffffff"/>
+  <text x="130" y="552" fill="#2b1a63" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="700">Get the ia CLI →</text>
+  <text x="1040" y="580" fill="#8f88b8" font-family="Consolas, monospace" font-size="17" text-anchor="end">$ ia install node</text>
 </svg>

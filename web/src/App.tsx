@@ -300,8 +300,8 @@ function App() {
       <div className="hero-shell">
       <header className="topbar">
         <a className="brand" href="#" aria-label="Install Anything home">
-          <LogoMark size={34} />
-          <span>install anything</span>
+          <LogoMark size={38} />
+          <span className="brand-word">install <em>anything</em></span>
         </a>
         <nav className="nav-tabs" aria-label="Main navigation">
           <button className={activeTab === 'discover' ? 'nav-tab active' : 'nav-tab'} onClick={() => setActiveTab('discover')}>Discover</button>
@@ -318,10 +318,16 @@ function App() {
             <h1>Every CLI. Every OS.<br /><span>One safe install plan.</span></h1>
             <p>Install the ia CLI once. After that, ia installs any reviewed tool and shows the exact package-manager command for your OS before anything runs.</p>
             <div className="hero-actions">
-              <button className="button primary" onClick={() => setActiveTab('community')}>Join the launch waitlist</button>
+              <button className="button primary" onClick={() => setActiveTab('community')}>Join the launch waitlist <span aria-hidden="true">→</span></button>
               <button className="button ghost" onClick={() => setActiveTab('discover')}>Explore the catalog <span aria-hidden="true">↓</span></button>
             </div>
             <p className="hero-platforms">Windows · macOS · Linux — one reviewed plan per OS</p>
+            <div className="hero-trust">
+              <span><b>{presets.length || 13}</b> tools</span>
+              <span><b>3</b> systems</span>
+              <span><b>0</b> silent runs</span>
+              <span><b>Free</b> &amp; open source</span>
+            </div>
             <div className="hero-visual" aria-hidden="true">
               <div className="hero-visual-head"><span className="dot" /> ia install — plan ready<span className="hero-visual-os">Your system</span></div>
               {presets.slice(0, 3).map((preset) => (
@@ -566,8 +572,21 @@ function App() {
         )}
       </main>
 
+      <section className="launch-cta" aria-label="Start with Install Anything">
+        <div className="launch-cta-mark" aria-hidden="true"><LogoMark size={56} /></div>
+        <div className="launch-cta-copy">
+          <span className="eyebrow">LAUNCH IS NEAR</span>
+          <h2>Install once. Then install <em>anything</em>.</h2>
+          <p>One small CLI. Every reviewed tool. No silent scripts, no guessing, no surprises — you approve every command before it runs.</p>
+        </div>
+        <div className="launch-cta-actions">
+          <button className="button primary" onClick={() => setActiveTab('community')}>Join the launch waitlist <span aria-hidden="true">→</span></button>
+          <a className="button ghost" href="/quickstart">Read the quickstart <span aria-hidden="true">↗</span></a>
+        </div>
+      </section>
+
       <footer className="footer">
-        <a className="brand footer-brand" href="#"><LogoMark size={34} /><span>install anything</span></a>
+        <a className="brand footer-brand" href="#"><LogoMark size={36} /><span className="brand-word">install <em>anything</em></span></a>
         <span>Open source, reviewed by people. Installed with your approval.</span>
         <a href="/quickstart">Quickstart</a>
         <a href="/help">Install help</a>

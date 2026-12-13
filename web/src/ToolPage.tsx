@@ -92,8 +92,8 @@ function ToolPage({ name }: { name: string }) {
     <div className="app-shell tool-page">
       <header className="topbar">
         <a className="brand" href="/" aria-label="Install Anything home">
-          <LogoMark size={34} />
-          <span>install anything</span>
+          <LogoMark size={38} />
+          <span className="brand-word">install <em>anything</em></span>
         </a>
         <nav className="nav-tabs" aria-label="Main navigation">
           <a className="nav-tab" href="/">Catalog</a>
@@ -193,7 +193,7 @@ function ToolPage({ name }: { name: string }) {
       </main>
 
       <footer className="footer">
-        <span className="footer-brand"><LogoMark size={22} /> install anything</span>
+        <span className="footer-brand"><LogoMark size={24} /> <span className="brand-word">install <em>anything</em></span></span>
         <a href="/">Back to the catalog</a>
       </footer>
 

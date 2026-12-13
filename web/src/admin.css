@@ -83,3 +83,10 @@
 .admin-notice { margin: 0 0 10px; padding: 9px 12px; border: 1px solid #a78bfa4d; border-radius: 8px; color: #ddd6fe; background: #a78bfa14; font-size: 12px; }
 .admin-topbar-actions button:disabled { opacity: 0.5; cursor: not-allowed; }
 .admin-remove { padding: 5px 10px; font-size: 11px; }
+
+/* ---------- Premium launch pass (Dec 2026) ---------- */
+.admin-card { border-radius: 16px; box-shadow: inset 0 1px 0 #ffffff12, 0 10px 30px #00000026; }
+.admin-table-wrap { border-radius: 14px; }
+.admin-button { border-radius: 999px; }
+.admin-shell { font-family: var(--sans, system-ui, -apple-system, "Segoe UI", sans-serif); }
+.admin-heading h1, .admin-heading h2 { font-family: var(--serif, Georgia, serif); font-weight: 400; font-size: 26px; }
