@@ -57,6 +57,11 @@ func Build(req Request, info scanner.Info, det scanner.Detection) (*Plan, error)
 		if det.Installed && (req.Version == "" || VersionMatches(det.Version, req.Version)) {
 			plan.Skip = true
 			plan.Reason = "already installed" + versionSuffix(det.Version)
+			// No command runs, but ia still records the tool. Name the method
+			// that would have installed it, so `ia list` shows a manager.
+			if method, err := selectMethod(p, info, req.Via); err == nil {
+				plan.Manager = method.Manager
+			}
 			return plan, nil
 		}
 	case pkgmgr.Upgrade:

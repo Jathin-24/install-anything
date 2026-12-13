@@ -21,8 +21,13 @@ This note is for the next AI/developer continuing the work. Do not copy secrets 
 
 ## Current state (checked 2026-12-13)
 
-- Branch `feature/community-presets-roadmap` holds all site work. `origin/main` is still at `c8cc6be`, so
-  **production serves the old site**: `/tools/node` and `/admin` return 404 on the live domain until `main` moves.
+- `main` is at `d77d315` and `feature/community-presets-roadmap` is the same commit. Production serves the new
+  site: `https://install-anything.vercel.app`, `/admin`, `/tools/node` and `/tools/git` all return 200.
+- The Vercel project is **not linked to GitHub**. A push does not start a build. Deploy by hand (see below).
+  Connecting Git once fixes this: `cd web && vercel git connect`.
+- `PUBLIC_SITE_ORIGIN` was set to a different origin, so every waitlist post returned 403. It is now exactly
+  `https://install-anything.vercel.app`. The next missing item is the Brevo key: a post now stops at
+  "Confirmation email is not configured yet" (503) before it saves a row, which is the intended guard.
 - Release **v0.1.0** is published from tag `v0.1.0` at commit `183924c`. Assets: `ia_linux_amd64`,
   `ia_linux_arm64`, `ia_darwin_amd64`, `ia_darwin_arm64`, `ia_windows_amd64.exe`, `ia_windows_arm64.exe`,
   `install.sh`, `install.ps1`, `checksums.txt`.
@@ -99,6 +104,14 @@ Server code layout:
 - macOS and Windows CI install jobs, and a "tested on" line per recipe.
 - Homebrew, Scoop and winget packages, and signed releases.
 - Quickstart page, "install failed" help page, admin audit trail, split of `App.tsx`, `npm audit` and CSP in CI.
+
+## How to deploy the site
+
+```sh
+cd web && vercel --prod --yes
+```
+
+This uploads `web/` with the project settings and builds it on Vercel. Env changes need this command too.
 
 ## Git and deployment constraints
 

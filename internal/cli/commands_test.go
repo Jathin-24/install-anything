@@ -160,6 +160,12 @@ func TestAlreadyInstalledIsNotReinstalled(t *testing.T) {
 	if code := run(a, "install", "git", "--yes"); code != 0 || len(h.ran) != 0 || !strings.Contains(out.String(), "already installed (2.40.0)") {
 		t.Fatalf("code=%d ran=%v out=%s", code, h.ran, out)
 	}
+	// The tool is already on the machine, but ia takes it over: `ia list`,
+	// `ia upgrade` and `ia uninstall` must know about it.
+	entries, _ := a.store().List()
+	if len(entries) != 1 || entries[0].Name != "git" || entries[0].Version != "2.40.0" {
+		t.Fatalf("state after a skip: %+v", entries)
+	}
 }
 
 func TestFailedInstallIsNotRecorded(t *testing.T) {

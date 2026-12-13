@@ -7,6 +7,7 @@ import (
 
 	"github.com/Jathin-24/install-anything/internal/executor"
 	"github.com/Jathin-24/install-anything/internal/pkgmgr"
+	"github.com/Jathin-24/install-anything/internal/preset"
 	"github.com/Jathin-24/install-anything/internal/state"
 )
 
@@ -45,6 +46,12 @@ func cmdInstall(ctx context.Context, a *App, args []string) error {
 		if err != nil {
 			return err
 		}
+		if outcome == executor.OutcomeSkipped {
+			// The tool is already on the machine. Take it under ia's management
+			// so that `ia list`, `ia upgrade` and `ia uninstall` work on it.
+			a.record(p, a.detect(ctx, p).Version, plan.Manager)
+			continue
+		}
 		if outcome != executor.OutcomeDone {
 			continue
 		}
@@ -59,9 +66,15 @@ func cmdInstall(ctx context.Context, a *App, args []string) error {
 		if v == "" {
 			v = ver
 		}
-		if err := a.store().Record(state.Entry{Name: p.Name, Version: v, Manager: plan.Manager}); err != nil {
-			fmt.Fprintf(a.Err, "warning: could not record %s in the state file: %v\n", p.Name, err)
-		}
+		a.record(p, v, plan.Manager)
 	}
 	return nil
+}
+
+// record adds a tool to the state file. A failed write only warns: the tool is
+// installed either way.
+func (a *App) record(p *preset.Preset, version, manager string) {
+	if err := a.store().Record(state.Entry{Name: p.Name, Version: version, Manager: manager}); err != nil {
+		fmt.Fprintf(a.Err, "warning: could not record %s in the state file: %v\n", p.Name, err)
+	}
 }
