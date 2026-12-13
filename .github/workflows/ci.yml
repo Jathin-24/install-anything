@@ -76,9 +76,12 @@ jobs:
           $tmp = Join-Path $env:RUNNER_TEMP "ia-clean"
           $env:IA_BIN_DIR = Join-Path $tmp "bin"
           $env:IA_HOME = Join-Path $tmp "home"
-          $env:IA_BASE_URL = "$PWD/dist"
+          $job = Start-Job -ScriptBlock { param($d) Set-Location $d; python -m http.server 18765 } -ArgumentList "$PWD/dist"
+          Start-Sleep -Seconds 2
+          $env:IA_BASE_URL = "http://127.0.0.1:18765"
           $env:IA_NO_PATH = "1"
           & "$PWD/dist/install.ps1"
+          Stop-Job $job -ErrorAction SilentlyContinue
           $ia = Join-Path $tmp "bin\\ia.exe"
           & $ia version
           & $ia doctor
@@ -101,15 +104,19 @@ jobs:
         run: |
           mkdir -p dist
           if [ "$RUNNER_OS" = macOS ]; then OS=darwin; else OS=linux; fi
-          GOOS=$OS GOARCH=amd64 go build -o "dist/ia_${OS}_amd64" ./cmd/ia
-          (cd dist && sha256sum "ia_${OS}_amd64" > checksums.txt 2>/dev/null || shasum -a 256 "ia_${OS}_amd64" > checksums.txt)
+          case "$(uname -m)" in arm64|aarch64) ARCH=arm64 ;; *) ARCH=amd64 ;; esac
+          GOOS=$OS GOARCH=$ARCH go build -o "dist/ia_${OS}_${ARCH}" ./cmd/ia
+          (cd dist && sha256sum "ia_${OS}_${ARCH}" > checksums.txt 2>/dev/null || shasum -a 256 "ia_${OS}_${ARCH}" > checksums.txt)
       - name: Run installer in a clean temp folder
         shell: bash
         run: |
           export IA_BIN_DIR="$RUNNER_TEMP/ia-clean/bin"
           export IA_HOME="$RUNNER_TEMP/ia-clean/home"
-          export IA_BASE_URL="$PWD/dist"
+          (cd dist && python3 -m http.server 18765 >/dev/null 2>&1 & echo $! > /tmp/ia-http.pid)
+          sleep 1
+          export IA_BASE_URL="http://127.0.0.1:18765"
           sh scripts/install.sh
+          kill "$(cat /tmp/ia-http.pid)" 2>/dev/null || true
           "$IA_BIN_DIR/ia" version
           "$IA_BIN_DIR/ia" doctor
           "$IA_BIN_DIR/ia" list
