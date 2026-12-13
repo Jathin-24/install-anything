@@ -7,10 +7,14 @@ export function ToolIcon({ name, imageUrl, large = false }: { name: string; imag
   const [failed, setFailed] = useState(false)
   const icon = toolIcon(name)
   const src = imageUrl && !failed ? imageUrl : icon.kind === 'cdn' ? icon.url : null
+  // Small icons load at once (no lazy): they are tiny, and lazy loading
+  // leaves empty tiles in browsers that pause off-screen images. Uploaded
+  // images get lazy loading instead, since they can be much larger.
+  const isUpload = Boolean(imageUrl)
   return (
     <span className={large ? 'tool-icon tool-icon-lg' : 'tool-icon'} aria-hidden="true">
       {src ? (
-        <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
+        <img src={src} alt="" loading={isUpload ? 'lazy' : 'eager'} referrerPolicy="no-referrer" onError={() => setFailed(true)} />
       ) : (
         <span className="tool-icon-letters">{name.slice(0, 2).toUpperCase()}</span>
       )}
