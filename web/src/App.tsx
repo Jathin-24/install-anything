@@ -83,7 +83,7 @@ function initialTab(): Tab {
   return hash === 'community' || hash === 'workspace' || hash === 'author' ? hash : 'discover'
 }
 
-function detectedInstallTarget(): InstallTarget['id'] {
+function detectedOperatingSystem(): OperatingSystem {
   const agent = navigator.userAgent
   if (/Windows/i.test(agent)) return 'windows'
   if (/Mac OS X|Macintosh/i.test(agent)) return 'darwin'
@@ -91,13 +91,14 @@ function detectedInstallTarget(): InstallTarget['id'] {
 }
 
 function App() {
+  const [installTarget, setInstallTarget] = useState<InstallTarget['id']>(() => detectedOperatingSystem())
   const [presets, setPresets] = useState<Preset[]>([])
   const [catalog, setCatalog] = useState<Catalog | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [activeTab, setActiveTab] = useState<Tab>(initialTab)
   const [query, setQuery] = useState('')
-  const [osFilter, setOsFilter] = useState<OperatingSystem | 'all'>('all')
+  const [osFilter, setOsFilter] = useState<OperatingSystem | 'all'>(() => detectedOperatingSystem())
   const [workspaceName, setWorkspaceName] = useState('student-toolkit')
   const [workspaceDescription, setWorkspaceDescription] = useState('')
   const [workspaceTools, setWorkspaceTools] = useState<WorkspaceTool[]>([])
@@ -106,7 +107,6 @@ function App() {
   const [binary, setBinary] = useState('')
   const [methods, setMethods] = useState([{ manager: 'winget', packages: '' }])
   const [notice, setNotice] = useState('')
-  const [installTarget, setInstallTarget] = useState<InstallTarget['id']>(() => detectedInstallTarget())
 
   useEffect(() => {
     let active = true
