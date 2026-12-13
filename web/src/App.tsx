@@ -253,13 +253,33 @@ function App() {
   }
 
   async function copy(value: string, toolName?: string) {
+    let done = false
     try {
       await navigator.clipboard.writeText(value)
+      done = true
+    } catch {
+      // Some browsers block the clipboard API on a background tab. Fall back
+      // to the old select-and-copy trick so the button still works.
+      try {
+        const area = document.createElement('textarea')
+        area.value = value
+        area.style.position = 'fixed'
+        area.style.opacity = '0'
+        document.body.appendChild(area)
+        area.focus()
+        area.select()
+        done = document.execCommand('copy')
+        area.remove()
+      } catch {
+        done = false
+      }
+    }
+    if (done) {
       setCopiedCommand(value)
       window.setTimeout(() => setCopiedCommand((current) => (current === value ? '' : current)), 1200)
       setNotice('Copied — paste it in your terminal.')
       trackEvent('copy_command', toolName)
-    } catch {
+    } else {
       setNotice('Clipboard access is unavailable. Select and copy the command shown.')
     }
   }

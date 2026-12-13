@@ -32,13 +32,27 @@ function PageShell({ children }: PageProps) {
 function CopyCommand({ command }: { command: string }) {
   const [copied, setCopied] = useState(false)
   async function copy() {
+    let done = false
     try {
       await navigator.clipboard.writeText(command)
-      setCopied(true)
-      window.setTimeout(() => setCopied(false), 1200)
+      done = true
     } catch {
-      setCopied(false)
+      try {
+        const area = document.createElement('textarea')
+        area.value = command
+        area.style.position = 'fixed'
+        area.style.opacity = '0'
+        document.body.appendChild(area)
+        area.focus()
+        area.select()
+        done = document.execCommand('copy')
+        area.remove()
+      } catch {
+        done = false
+      }
     }
+    setCopied(done)
+    if (done) window.setTimeout(() => setCopied(false), 1200)
   }
   return (
     <div className="setup-command">

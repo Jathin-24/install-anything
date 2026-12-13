@@ -82,13 +82,31 @@ function ToolPage({ name }: { name: string }) {
     preset ? preset.methods.filter((method) => osForMethod(method).includes(target)) : []
 
   async function copy(value: string) {
+    let done = false
     try {
       await navigator.clipboard.writeText(value)
+      done = true
+    } catch {
+      try {
+        const area = document.createElement('textarea')
+        area.value = value
+        area.style.position = 'fixed'
+        area.style.opacity = '0'
+        document.body.appendChild(area)
+        area.focus()
+        area.select()
+        done = document.execCommand('copy')
+        area.remove()
+      } catch {
+        done = false
+      }
+    }
+    if (done) {
       setCopied(true)
       window.setTimeout(() => setCopied(false), 1200)
       setNotice('Copied — paste it in your terminal.')
       trackEvent('copy_command', name)
-    } catch {
+    } else {
       setNotice('Clipboard access is unavailable. Select and copy the command shown.')
     }
   }
