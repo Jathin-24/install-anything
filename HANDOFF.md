@@ -327,3 +327,11 @@ Owner steps still open:
 - Admin-created tools (`tool_overrides` rows with no built-in preset) now
   appear as catalog cards and get a tool page with their saved command.
   Before this fix an override with a new name had no card and no page.
+- Owner domain: main domain is `aquaries.dev` (spelled with an "a", not
+  "aqueries"). Site subdomain `install-anything.aquaries.dev` is live on
+  Vercel (200). `aquaries.dev` has Cloudflare mail MX records. Vercel
+  production now has `WAITLIST_FROM_EMAIL=hello@aquaries.dev`,
+  `PUBLIC_SITE_ORIGIN=https://install-anything.aquaries.dev`, and
+  `VITE_SITE_URL=https://install-anything.aquaries.dev`; redeployed.
+  A real mail delivery is still not confirmed; next step is one admin
+  Send test to the owner address.
