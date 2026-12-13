@@ -83,10 +83,15 @@ h1, h2, .serif-display {
   width: 27px;
   height: 27px;
   object-fit: contain;
-  /* Brand paths ship as black silhouettes. Tint them light so they read
-     on the dark tile instead of turning invisible. */
-  filter: brightness(0) invert(1);
-  opacity: 0.92;
+  /* Built-in brand paths have their own colour now. Keep them as they are.
+     Pictures uploaded in admin also keep their colour. */
+  filter: none;
+  opacity: 1;
+}
+
+.tool-icon img.tool-icon-upload {
+  filter: none;
+  opacity: 1;
 }
 
 .tool-icon-lg { width: 72px; height: 72px; border-radius: 18px; }

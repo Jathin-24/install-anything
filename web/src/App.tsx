@@ -81,11 +81,59 @@ function operatingSystemsForMethod(method: Method): OperatingSystem[] {
   return method.os ? supported.filter((os) => method.os?.includes(os)) : supported
 }
 
-type Tab = 'discover' | 'workspace' | 'author' | 'community'
+const featureCards: { num: string; title: string; body: string }[] = [
+  {
+    num: '01',
+    title: 'You approve every plan',
+    body: 'Before it runs a command, ia shows the exact plan. It lists the manager and the full command for your system. It waits for yes. Nothing runs without approval.',
+  },
+  {
+    num: '02',
+    title: 'Tools run one after another',
+    body: 'With many tools, ia builds one plan per tool. It asks before each plan. It runs the tools in the order you pick. A tool already on your machine is skipped safely.',
+  },
+  {
+    num: '03',
+    title: 'It stops at the first error',
+    body: 'If a step fails, ia stops there. It shows the last output. It exits with an error code. It does not auto-rollback. Undo with ia uninstall on that tool.',
+  },
+  {
+    num: '04',
+    title: 'No silent scripts',
+    body: 'ia never runs a script from a repository. It only runs reviewed package IDs. A project slug works only if a maintainer approved a mapping for it.',
+  },
+  {
+    num: '05',
+    title: 'Dry run first',
+    body: 'Add the dry-run flag to see the full plan without changing your machine. This is the safe way to check a workspace file before a real install.',
+  },
+  {
+    num: '06',
+    title: 'A log of every step',
+    body: 'ia writes a JSON log with the plan, each step, and each result. A broken log file never stops an install.',
+  },
+  {
+    num: '07',
+    title: 'One command per system',
+    body: 'The catalog ships with ia. Windows, macOS, and Linux each get a reviewed plan. ia picks the matching package manager for your system.',
+  },
+  {
+    num: '08',
+    title: 'Workspaces in one file',
+    body: 'Pick tools, pin supported versions, download one JSON file. Share it with your team. ia workspace install runs it in order, with the same approval gate.',
+  },
+  {
+    num: '09',
+    title: 'Templates by pull request',
+    body: 'Draft a preset locally. It is data only. Send it as a pull request. A maintainer checks the package IDs before it enters the released catalog.',
+  },
+]
+
+type Tab = 'discover' | 'workspace' | 'author' | 'community' | 'features'
 
 function initialTab(): Tab {
   const hash = window.location.hash.slice(1)
-  return hash === 'community' || hash === 'workspace' || hash === 'author' ? hash : 'discover'
+  return hash === 'community' || hash === 'workspace' || hash === 'author' || hash === 'features' ? hash : 'discover'
 }
 
 const tabHashes: Record<Tab, string> = {
@@ -93,6 +141,7 @@ const tabHashes: Record<Tab, string> = {
   workspace: 'workspace',
   author: 'author',
   community: 'community',
+  features: 'features',
 }
 
 function detectedOperatingSystem(): OperatingSystem {
@@ -379,6 +428,7 @@ function App() {
           <button className={activeTab === 'discover' ? 'nav-tab active' : 'nav-tab'} onClick={() => goToTab('discover')}>Discover</button>
           <button className={activeTab === 'workspace' ? 'nav-tab active' : 'nav-tab'} onClick={() => goToTab('workspace')}>Workspaces</button>
           <button className={activeTab === 'author' ? 'nav-tab active' : 'nav-tab'} onClick={() => goToTab('author')}>Create a template</button>
+          <button className={activeTab === 'features' ? 'nav-tab active' : 'nav-tab'} onClick={() => goToTab('features')}>Features</button>
           <button className={activeTab === 'community' ? 'nav-tab active' : 'nav-tab'} onClick={() => goToTab('community')}>Community</button>
         </nav>
         <a className="github-link" href="https://github.com/Jathin-24/install-anything" target="_blank" rel="noreferrer">GitHub <span aria-hidden="true">↗</span></a>
@@ -632,6 +682,64 @@ function App() {
           </section>
         )}
 
+        {activeTab === 'features' && (
+          <section className="content-section" id="features">
+            <div className="section-heading">
+              <div>
+                <span className="eyebrow">HOW IA PROTECTS YOUR MACHINE</span>
+                <h2>Safe by design, step by step.</h2>
+                <p>Every install follows three rules: show the plan first, run one tool at a time in order, and stop at the first error. Nothing runs until you say yes.</p>
+              </div>
+              <a className="button secondary" href="/quickstart">Read the quickstart <span aria-hidden="true">↗</span></a>
+            </div>
+            <div className="flow-detail" role="list" aria-label="How installs run">
+              <div className="flow-detail-step" role="listitem">
+                <span className="flow-detail-num">1</span>
+                <div>
+                  <strong>You pick tools in order</strong>
+                  <span>With many tools, they run in the order you pick.</span>
+                </div>
+              </div>
+              <span className="flow-detail-arrow" aria-hidden="true">→</span>
+              <div className="flow-detail-step" role="listitem">
+                <span className="flow-detail-num">2</span>
+                <div>
+                  <strong>ia shows the exact plan</strong>
+                  <span>The manager and the full command for your system.</span>
+                </div>
+              </div>
+              <span className="flow-detail-arrow" aria-hidden="true">→</span>
+              <div className="flow-detail-step" role="listitem">
+                <span className="flow-detail-num">3</span>
+                <div>
+                  <strong>You approve — or not</strong>
+                  <span>Nothing runs until you say yes.</span>
+                </div>
+              </div>
+              <span className="flow-detail-arrow" aria-hidden="true">→</span>
+              <div className="flow-detail-step warn" role="listitem">
+                <span className="flow-detail-num">!</span>
+                <div>
+                  <strong>Stops at the first error</strong>
+                  <span>ia shows the last output and stops. Installed tools stay. Undo with ia uninstall.</span>
+                </div>
+              </div>
+            </div>
+            <div className="feature-grid">
+              {featureCards.map((card) => (
+                <article className="feature-card" key={card.num}>
+                  <span className="step-number">{card.num}</span>
+                  <h3>{card.title}</h3>
+                  <p>{card.body}</p>
+                </article>
+              ))}
+            </div>
+            <div className="catalog-note">
+              <span className="note-icon">!</span>
+              <p><strong>Please take care:</strong> ia does not auto-rollback. If a step fails, tools already installed stay installed. Remove them with <code>ia uninstall &lt;tool&gt;</code>. A repository install script is never run.</p>
+            </div>
+          </section>
+        )}
         {activeTab === 'community' && (
           <section className="content-section">
             <div className="section-heading">

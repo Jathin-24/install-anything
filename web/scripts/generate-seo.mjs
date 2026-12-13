@@ -34,9 +34,16 @@ if (!site) {
     '<!-- IA_JSONLD -->',
     `<script type="application/ld+json">${JSON.stringify(schema)}</script>`,
   )
-  await writeFile(resolve(dist, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${origin}/sitemap.xml\n`)
+  await writeFile(resolve(dist, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /admin\nSitemap: ${origin}/sitemap.xml\n`)
   const pages = ['/', '/quickstart', '/help', '/requested', '/privacy.html']
-  const urls = pages.map((page) => `  <url><loc>${origin}${page}</loc></url>\n`).join('')
+  let toolPages = []
+  try {
+    const presets = JSON.parse(await readFile(resolve(dist, 'data', 'presets.json'), 'utf8'))
+    toolPages = presets.map((preset) => `/tools/${preset.name}`)
+  } catch {
+    toolPages = []
+  }
+  const urls = [...pages, ...toolPages].map((page) => `  <url><loc>${origin}${page}</loc></url>\n`).join('')
   await writeFile(resolve(dist, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}</urlset>\n`)
 }
 
