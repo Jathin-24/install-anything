@@ -25,7 +25,9 @@ func iaBinDirs() []string {
 		dirs = append(dirs, d)
 	}
 	if exe, err := os.Executable(); err == nil {
-		add(filepath.Dir(exe))
+		if d := filepath.Dir(exe); !isTempDir(d) {
+			add(d)
+		}
 	}
 	if runtime.GOOS == "windows" {
 		if la := os.Getenv("LOCALAPPDATA"); la != "" {

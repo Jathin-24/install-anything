@@ -227,15 +227,22 @@ func TestDockerRefreshRemovesOldContainerFirst(t *testing.T) {
 	if got[1][0] != "docker" || got[1][1] != "run" {
 		t.Fatalf("second step must create a fresh container: %v", got)
 	}
-	// Without refresh, an existing container is reused (no run step).
-	plan2, err := Build(Request{Preset: load(t, "git"), Op: pkgmgr.Install, Env: "docker"}, win, scanner.Detection{Container: true})
+	// Refresh must force a fresh install even when the tool is already
+	// inside the container (the live bug: refresh was skipped).
+	plan3, err := Build(Request{Preset: load(t, "git"), Op: pkgmgr.Install, Env: "docker", Refresh: true}, win, scanner.Detection{Container: true, Installed: true, Version: "2.53.0"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, argv := range argvs(plan2) {
-		if len(argv) > 1 && argv[1] == "run" {
-			t.Fatalf("reuse plan must not run a container: %v", argvs(plan2))
-		}
+	if plan3.Skip || len(plan3.Steps) == 0 || plan3.Steps[0].Argv[1] != "rm" {
+		t.Fatalf("refresh of installed tool must rebuild: skip=%v steps=%v", plan3.Skip, argvs(plan3))
+	}
+	// Without refresh, an installed tool still skips.
+	plan4, err := Build(Request{Preset: load(t, "git"), Op: pkgmgr.Install, Env: "docker"}, win, scanner.Detection{Container: true, Installed: true, Version: "2.53.0"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !plan4.Skip {
+		t.Fatalf("installed tool without refresh must skip: %+v", plan4)
 	}
 }
 

@@ -62,8 +62,6 @@ func cmdUndo(ctx context.Context, a *App, args []string) error {
 		return err
 	}
 	fmt.Fprintf(a.Out, "Undo: remove %s (last installed via %s)%s\n", p.Name, last.Manager, envSuffix(env))
-	currentRefresh = f.refresh
-	defer func() { currentRefresh = false }()
 	outcome, plan, err := a.runOpForEnv(ctx, pkgmgr.Uninstall, p, "", last.Manager, env, &f, info)
 	if err != nil {
 		_ = plan

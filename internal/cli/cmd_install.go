@@ -45,7 +45,6 @@ func cmdInstall(ctx context.Context, a *App, args []string) error {
 		defer release()
 	}
 	f.finalize()
-	currentRefresh = f.refresh
 	if f.in == "wsl" {
 		if d := strings.TrimSpace(f.distroName()); d != "" {
 			// validated below after Scan
@@ -61,7 +60,6 @@ func cmdInstall(ctx context.Context, a *App, args []string) error {
 	// Resume: tools before a failure are already recorded (done ones stay
 	// done), so re-running the same command skips them fast instead of
 	// starting from zero. We tell the user that plainly.
-	defer func() { currentRefresh = false }()
 	for i, arg := range pos {
 		if i > 0 {
 			fmt.Fprintf(a.Out, "\n--- %d/%d ---\n", i+1, len(pos))

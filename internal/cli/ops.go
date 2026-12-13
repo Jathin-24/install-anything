@@ -100,13 +100,13 @@ func (a *App) lookup(reg *preset.Registry, name string) (*preset.Preset, error) 
 }
 
 // planForEnv builds a plan for one preset in one environment.
-func (a *App) planForEnv(ctx context.Context, op pkgmgr.Op, p *preset.Preset, version, via, env string, info scanner.Info) (*planner.Plan, error) {
-	return planner.Build(planner.Request{Preset: p, Op: op, Version: version, Via: via, Env: env, Refresh: currentRefresh}, info, a.detectForEnv(ctx, p, info, env))
+func (a *App) planForEnv(ctx context.Context, op pkgmgr.Op, p *preset.Preset, version, via, env string, refresh bool, info scanner.Info) (*planner.Plan, error) {
+	return planner.Build(planner.Request{Preset: p, Op: op, Version: version, Via: via, Env: env, Refresh: refresh}, info, a.detectForEnv(ctx, p, info, env))
 }
 
 // runOpForEnv plans and executes one operation on one preset in one environment.
 func (a *App) runOpForEnv(ctx context.Context, op pkgmgr.Op, p *preset.Preset, version, via, env string, f *opFlags, info scanner.Info) (executor.Outcome, *planner.Plan, error) {
-	plan, err := a.planForEnv(ctx, op, p, version, via, env, info)
+	plan, err := a.planForEnv(ctx, op, p, version, via, env, f.refresh, info)
 	if err != nil {
 		return executor.OutcomeFailed, nil, err
 	}
@@ -130,10 +130,6 @@ func (a *App) runOpForEnv(ctx context.Context, op pkgmgr.Op, p *preset.Preset, v
 	}
 	return outcome, plan, err
 }
-
-// currentRefresh carries --refresh into the planner for this process.
-// It is set by commands that parse --refresh; tests set it directly.
-var currentRefresh bool
 
 // isRetryable reports whether a failed step looks like a network
 // problem (dropped connection, timeout, busy mirror) rather than a

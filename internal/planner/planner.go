@@ -66,7 +66,8 @@ func Build(req Request, info scanner.Info, det scanner.Detection) (*Plan, error)
 
 	switch req.Op {
 	case pkgmgr.Install:
-		if det.Installed && (req.Version == "" || VersionMatches(det.Version, req.Version)) {
+		refreshDocker := req.Refresh && req.Env == "docker" && det.Container
+		if det.Installed && !refreshDocker && (req.Version == "" || VersionMatches(det.Version, req.Version)) {
 			plan.Skip = true
 			plan.Reason = "already installed" + versionSuffix(det.Version)
 			// No command runs, but ia still records the tool. Name the method
@@ -390,7 +391,7 @@ func dockerInnerCmd(env []string, argv []string) string {
 // dockerCommands wraps host apt commands so they run inside the ia-<tool>
 // container. The first install creates the container image with the tool
 // already installed; later operations run inside the existing container.
-func dockerCommands(tool string, op pkgmgr.Op, cmds [][]string, env []string, containerExists bool, refresh ...bool) ([][]string, error) {
+func dockerCommands(tool string, op pkgmgr.Op, cmds [][]string, env []string, containerExists bool, refresh bool) ([][]string, error) {
 	name := "ia-" + tool
 	switch op {
 	case pkgmgr.Install, pkgmgr.Upgrade:
@@ -398,16 +399,12 @@ func dockerCommands(tool string, op pkgmgr.Op, cmds [][]string, env []string, co
 			return nil, fmt.Errorf("%s cannot run as a long-lived Docker tool container", tool)
 		}
 		var out [][]string
-		wantRefresh := len(refresh) > 0 && refresh[0]
-		if wantRefresh && containerExists {
+		if refresh && containerExists {
 			out = append(out, []string{"docker", "rm", "-f", name})
 			containerExists = false
 		}
 		if !containerExists {
 			out = append(out, []string{"docker", "run", "--name", name, "-d", "--entrypoint", "sleep", "debian:bookworm-slim", "infinity"})
-		}
-		if wantRefresh && len(out) > 0 {
-			// Note for the plan; the rm step above already recreates fresh.
 		}
 		for _, c := range cmds {
 			wrapped := []string{"docker", "exec", name, "bash", "-lc", dockerInnerCmd(env, c)}

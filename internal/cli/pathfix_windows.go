@@ -22,6 +22,21 @@ func userPathWindows() string {
 	return strings.TrimSpace(string(out))
 }
 
+func isTempDir(d string) bool {
+	for _, t := range []string{os.Getenv("TEMP"), os.Getenv("TMP")} {
+		t = strings.TrimSpace(t)
+		if t == "" {
+			continue
+		}
+		td := strings.TrimRight(t, "\\/")
+		ld, lt := strings.ToLower(d), strings.ToLower(td)
+		if ld == lt || strings.HasPrefix(ld, lt+"\\") || strings.HasPrefix(ld, lt+"/") {
+			return true
+		}
+	}
+	return false
+}
+
 func fixPathWindows(dirs []string, out interface{ Write([]byte) (int, error) }) error {
 	current := userPathWindows()
 	parts := []string{}
