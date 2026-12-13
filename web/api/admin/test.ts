@@ -4,7 +4,6 @@ import {
   adminAllowlist,
   adminError,
   authenticateAdmin,
-  supabaseEndpoint,
 } from '../_lib/admin.ts'
 import { sendEmail } from '../_lib/email.ts'
 import { logBackendFailure, readJsonBody, reply, requirePost } from '../_lib/http.ts'
@@ -27,12 +26,7 @@ function sampleText(): string {
 
 export default async function handler(request: APIRequest, response: APIResponse): Promise<void> {
   if (!requirePost(request, response)) return
-  if (
-    !adminBackendConfigured() ||
-    !supabaseEndpoint() ||
-    !process.env.BREVO_API_KEY ||
-    !process.env.WAITLIST_FROM_EMAIL
-  ) {
+  if (!adminBackendConfigured() || !process.env.BREVO_API_KEY || !process.env.WAITLIST_FROM_EMAIL) {
     adminError(response, 503, 'Email delivery is not configured yet.')
     return
   }

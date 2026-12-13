@@ -1,10 +1,6 @@
 import type { APIRequest, APIResponse } from '../_lib/http.ts'
-import {
-  adminAllowlist,
-  adminBackendConfigured,
-  adminError,
-  supabaseEndpoint,
-} from '../_lib/admin.ts'
+import { adminAllowlist, adminBackendConfigured, adminError } from '../_lib/admin.ts'
+import { supabaseBase } from '../_lib/supabase.ts'
 import {
   consumeRateLimit,
   hasValidOrigin,
@@ -22,7 +18,8 @@ type SupabaseSession = {
 
 export default async function handler(request: APIRequest, response: APIResponse): Promise<void> {
   if (!requirePost(request, response)) return
-  if (!adminBackendConfigured() || !process.env.RATE_LIMIT_SECRET || !supabaseEndpoint()) {
+  const endpoint = supabaseBase()
+  if (!adminBackendConfigured() || !endpoint || !process.env.RATE_LIMIT_SECRET) {
     adminError(response, 503, 'The admin console is not configured yet.')
     return
   }
@@ -65,7 +62,7 @@ export default async function handler(request: APIRequest, response: APIResponse
 
   let session: SupabaseSession
   try {
-    const upstream = await fetch(`${supabaseEndpoint()}/auth/v1/token?grant_type=password`, {
+    const upstream = await fetch(`${endpoint}/auth/v1/token?grant_type=password`, {
       method: 'POST',
       headers: { apikey: anonKey, 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, password }),

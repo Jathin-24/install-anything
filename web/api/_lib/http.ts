@@ -1,6 +1,7 @@
 import { createHmac } from 'node:crypto'
 import { isIP } from 'node:net'
 import type { IncomingHttpHeaders, IncomingMessage, ServerResponse } from 'node:http'
+import { supabaseBase, supabaseKey, supabaseRequest } from './supabase.ts'
 
 export type APIRequest = IncomingMessage & { body?: unknown }
 export type APIResponse = ServerResponse & {
@@ -88,21 +89,8 @@ export function hasValidOrigin(request: APIRequest): boolean {
 }
 
 export function backendConfigured(requireTurnstile: boolean): boolean {
-  const endpoint = process.env.SUPABASE_URL
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY
   const rateSecret = process.env.RATE_LIMIT_SECRET
-  if (!publicSiteOrigin() || !endpoint || !key || !rateSecret || rateSecret.length < 32) return false
-  try {
-    const parsed = new URL(endpoint)
-    if (
-      parsed.protocol !== 'https:' ||
-      parsed.pathname !== '/' ||
-      parsed.search ||
-      parsed.hash ||
-      parsed.username ||
-      parsed.password
-    ) return false
-  } catch {
+  if (!publicSiteOrigin() || !supabaseBase() || !supabaseKey() || !rateSecret || rateSecret.length < 32) {
     return false
   }
   return !requireTurnstile || Boolean(process.env.TURNSTILE_SECRET_KEY)
@@ -117,16 +105,6 @@ export function clientRateLimitKey(request: APIRequest, bucket: string): string 
   return `${bucket}:${digest}`
 }
 
-function supabaseHeaders(): Record<string, string> {
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY
-  if (!key) throw new Error('Supabase service is not configured')
-  return {
-    apikey: key,
-    Authorization: `Bearer ${key}`,
-    'Content-Type': 'application/json',
-  }
-}
-
 export async function consumeRateLimit(
   request: APIRequest,
   bucket: string,
@@ -135,18 +113,14 @@ export async function consumeRateLimit(
 ): Promise<boolean> {
   const subjectHash = clientRateLimitKey(request, bucket)
   if (!subjectHash) throw new Error('Client network address is unavailable')
-  const endpoint = process.env.SUPABASE_URL
-  if (!endpoint) throw new Error('Supabase service is not configured')
 
-  const response = await fetch(`${endpoint.replace(/\/$/, '')}/rest/v1/rpc/consume_public_rate_limit`, {
-    method: 'POST',
-    headers: supabaseHeaders(),
-    body: JSON.stringify({
+  const response = await supabaseRequest('/rest/v1/rpc/consume_public_rate_limit', {
+    body: {
       p_subject_hash: subjectHash,
       p_maximum: maximum,
       p_window_seconds: windowSeconds,
-    }),
-    signal: AbortSignal.timeout(3000),
+    },
+    timeout: 3000,
   })
   if (!response.ok) throw new Error(`Rate-limit service returned HTTP ${response.status}`)
   const allowed: unknown = await response.json()
@@ -159,17 +133,11 @@ export async function insertRow(
   value: Record<string, unknown>,
   conflict?: string,
 ): Promise<void> {
-  const endpoint = process.env.SUPABASE_URL
-  if (!endpoint) throw new Error('Supabase service is not configured')
   const query = conflict ? `?on_conflict=${encodeURIComponent(conflict)}` : ''
-  const response = await fetch(`${endpoint.replace(/\/$/, '')}/rest/v1/${table}${query}`, {
-    method: 'POST',
-    headers: {
-      ...supabaseHeaders(),
-      Prefer: `resolution=ignore-duplicates,return=minimal`,
-    },
-    body: JSON.stringify(value),
-    signal: AbortSignal.timeout(3000),
+  const response = await supabaseRequest(`/rest/v1/${table}${query}`, {
+    body: value,
+    prefer: 'resolution=ignore-duplicates,return=minimal',
+    timeout: 3000,
   })
   if (!response.ok) throw new Error(`Database insert returned HTTP ${response.status}`)
 }

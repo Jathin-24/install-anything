@@ -3,10 +3,10 @@ import {
   adminBackendConfigured,
   adminError,
   authenticateAdmin,
-  supabaseEndpoint,
   supabaseRequest,
 } from '../_lib/admin.ts'
 import { sendEmail } from '../_lib/email.ts'
+import { isWaitlistToken } from '../_lib/tokenPage.ts'
 import { logBackendFailure, readJsonBody, reply, requirePost } from '../_lib/http.ts'
 
 const BATCH_SIZE = 10
@@ -39,7 +39,7 @@ function emailBody(message: string, unsubscribeUrl: string | null): string {
 
 export function unsubscribeLink(token: string | null | undefined): string | null {
   const site = process.env.PUBLIC_SITE_ORIGIN
-  if (!site || !token || !/^[a-f0-9]{32,64}$/.test(token)) return null
+  if (!site || !isWaitlistToken(token)) return null
   return `${site.replace(/\/$/, '')}/api/unsubscribe?token=${token}`
 }
 
@@ -75,7 +75,7 @@ async function finishRecipient(id: string, error: string | null): Promise<void> 
 
 export default async function handler(request: APIRequest, response: APIResponse): Promise<void> {
   if (!requirePost(request, response)) return
-  if (!adminBackendConfigured() || !supabaseEndpoint() || !process.env.BREVO_API_KEY || !process.env.WAITLIST_FROM_EMAIL) {
+  if (!adminBackendConfigured() || !process.env.BREVO_API_KEY || !process.env.WAITLIST_FROM_EMAIL) {
     adminError(response, 503, 'The announcement email is not configured yet.')
     return
   }

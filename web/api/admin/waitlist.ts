@@ -36,6 +36,21 @@ export default async function handler(request: APIRequest, response: APIResponse
   const limit = positiveInteger(queryParam(request, 'limit'), 25, MAX_LIMIT)
   const offset = (page - 1) * limit
 
+  /** Count the rows that match a filter. A failed read only drops the count. */
+  async function countRows(query: string): Promise<number | null> {
+    try {
+      const upstream = await supabaseRequest(`/rest/v1/waitlist_submissions?select=id&${query}`, {
+        method: 'GET',
+        prefer: 'count=exact',
+      })
+      if (!upstream.ok) return null
+      const match = /\/([0-9]+)$/.exec(upstream.headers.get('content-range') ?? '')
+      return match ? Number(match[1]) : null
+    } catch {
+      return null
+    }
+  }
+
   try {
     const upstream = await supabaseRequest(
       `/rest/v1/waitlist_submissions?select=id,email,name,role,consented_at,confirmed_at,unsubscribed_at,created_at,announcement_status,announcement_sent_at,announcement_attempts,announcement_error&order=created_at.desc&offset=${offset}&limit=${limit}`,
@@ -48,24 +63,10 @@ export default async function handler(request: APIRequest, response: APIResponse
     const totalMatch = /\/([0-9]+)$/.exec(contentRange)
     const total = totalMatch ? Number(totalMatch[1]) : entries.length
 
-    // How many launch messages went out today, so the sender can stay under the
-    // free-plan daily limit. A failed read only drops the counter.
+    // How many launch messages went out today, to stay under the free daily limit.
     const dayStart = new Date()
     dayStart.setUTCHours(0, 0, 0, 0)
-    let sentToday: number | null = null
-    try {
-      const sent = await supabaseRequest(
-        `/rest/v1/waitlist_submissions?select=id&announcement_sent_at=gte.${encodeURIComponent(dayStart.toISOString())}`,
-        { method: 'GET', prefer: 'count=exact' },
-      )
-      if (sent.ok) {
-        const range = sent.headers.get('content-range') ?? ''
-        const match = /\/([0-9]+)$/.exec(range)
-        sentToday = match ? Number(match[1]) : null
-      }
-    } catch {
-      sentToday = null
-    }
+    const sentToday = await countRows(`announcement_sent_at=gte.${encodeURIComponent(dayStart.toISOString())}`)
 
     reply(response, 200, {
       page,

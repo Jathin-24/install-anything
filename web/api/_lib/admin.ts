@@ -1,5 +1,8 @@
 import type { APIRequest, APIResponse } from './http.ts'
 import { reply } from './http.ts'
+import { supabaseBase, supabaseRequest } from './supabase.ts'
+
+export { supabaseRequest }
 
 export type AdminIdentity = { email: string }
 export type AdminResult =
@@ -13,23 +16,6 @@ export function adminAllowlist(): string[] {
     .split(',')
     .map((value) => value.trim().toLowerCase())
     .filter((value) => value.length <= 254 && emailPattern.test(value))
-}
-
-function supabaseBase(): string | null {
-  const value = process.env.SUPABASE_URL
-  if (!value) return null
-  try {
-    const parsed = new URL(value)
-    if (parsed.protocol !== 'https:' || parsed.pathname !== '/' || parsed.search || parsed.hash) return null
-    if (parsed.username || parsed.password) return null
-    return parsed.origin
-  } catch {
-    return null
-  }
-}
-
-export function supabaseEndpoint(): string | null {
-  return supabaseBase()
 }
 
 export function adminBackendConfigured(): boolean {
@@ -88,26 +74,6 @@ export async function authenticateAdmin(request: APIRequest): Promise<AdminResul
     return { ok: false, status: 403, error: 'This account is not allowed to use the admin console.' }
   }
   return { ok: true, identity: { email } }
-}
-
-export async function supabaseRequest(
-  path: string,
-  init: { method?: string; body?: unknown; prefer?: string },
-): Promise<Response> {
-  const endpoint = supabaseBase()
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY
-  if (!endpoint || !key) throw new Error('Supabase service is not configured')
-  return fetch(`${endpoint}${path}`, {
-    method: init.method ?? 'POST',
-    headers: {
-      apikey: key,
-      Authorization: `Bearer ${key}`,
-      'Content-Type': 'application/json',
-      ...(init.prefer ? { Prefer: init.prefer } : {}),
-    },
-    body: init.body === undefined ? undefined : JSON.stringify(init.body),
-    signal: AbortSignal.timeout(8000),
-  })
 }
 
 export function queryParam(request: APIRequest, name: string): string | null {
