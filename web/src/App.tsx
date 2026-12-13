@@ -278,16 +278,25 @@ function App() {
     }
     // Wait for the tab to render, then scroll. Retry a few times because
     // fonts and icons can still move the page after the first try, and stop
-    // as soon as the section is at the top of the screen.
+    // as soon as the section is at the top of the screen. If the smooth
+    // animation stalls (hidden tab, throttled frames), fall back to an
+    // instant jump so the screen always moves.
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     window.requestAnimationFrame(() => {
       for (const delay of [30, 180, 400, 700]) {
         window.setTimeout(() => {
           const el = document.getElementById('main-content')
           if (el && el.getBoundingClientRect().top > 24) {
-            el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+            el.scrollIntoView({ behavior: reduceMotion ? 'instant' : 'smooth', block: 'start' })
           }
         }, delay)
       }
+      window.setTimeout(() => {
+        const el = document.getElementById('main-content')
+        if (el && el.getBoundingClientRect().top > 120) {
+          el.scrollIntoView({ behavior: 'instant', block: 'start' })
+        }
+      }, 1100)
     })
   }
 
