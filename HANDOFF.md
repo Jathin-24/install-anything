@@ -345,3 +345,11 @@ Owner steps still open:
   address as a destination if on Workers Free, then one admin test mail.
   The "authorize this IP" prompt is Brevo only; do not authorize server IPs.
   The browser never holds mail keys; keys stay in Vercel server settings.
+- Owner onboarded `install-anything.aquaries.dev` (not the apex) for
+  Cloudflare Email Sending: Enabled / Configured. DNS now shows
+  `cf-bounce.install-anything.aquaries.dev` MX + SPF, DMARC on the
+  subdomain. `WAITLIST_FROM_EMAIL` changed to
+  `hello@install-anything.aquaries.dev` and redeployed. A real delivery is
+  still unconfirmed; next step is one admin Send test. If it fails with a
+  plan restriction, verify the owner address as a destination address or
+  move to Workers Paid.
