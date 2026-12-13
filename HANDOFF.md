@@ -6,7 +6,7 @@ check the work, and what must not be touched.
 
 Repository: https://github.com/Jathin-24/install-anything
 Live site: https://install-anything.vercel.app
-Latest release: https://github.com/Jathin-24/install-anything/releases/tag/v0.1.1
+Latest release: https://github.com/Jathin-24/install-anything/releases/tag/v0.1.2
 
 ---
 
@@ -85,9 +85,9 @@ headers, including a content security policy.
 
 | Item | Evidence |
 | --- | --- |
-| Release pipeline | Tag `v0.1.1` built 6 binaries, `install.sh`, `install.ps1` and `checksums.txt` in 79 s. |
+| Release pipeline | Tag `v0.1.2` built 6 binaries, `install.sh`, `install.ps1` and `checksums.txt` in 91 s. The Windows binary reports `ia 0.1.2 (commit 8c05095, windows/amd64)`. |
 | Downloads work | Downloaded the Windows binary from `releases/latest`: `ia 0.1.1 (commit 01e6dfe, windows/amd64)`; `ia doctor --json` returned a report; `ia upgrade --self` said "ia is up to date". |
-| macOS binaries run on macOS 26 | Both darwin binaries in v0.1.1 contain the `LC_UUID` load command (checked by reading the Mach-O load commands). v0.1.0 did not, so it can be refused. |
+| macOS binaries run on macOS 26 | Both darwin binaries in v0.1.1 and v0.1.2 contain the `LC_UUID` load command (checked by reading the Mach-O load commands). v0.1.0 did not, so it can be refused. |
 | Site is live | `/`, `/admin`, `/tools/node`, `/tools/git`, `/quickstart`, `/help`, `/requested`, `/privacy.html` return 200 on the production domain; the sitemap lists 5 pages. |
 | Requested-tools API | `GET /api/repository-requests` returns `{"requests":[]}` with HTTP 200 from the live database. The same path still rejects a bad POST with HTTP 400. |
 | Catalog | 13 reviewed recipes served from `/data/presets.json`. |
@@ -136,36 +136,43 @@ Production Supabase has all three migrations applied: every column of
 
 ## 4. Not done
 
-These are real gaps, not bugs. Do them in this order.
+These need the owner. Everything else that can be done without a secret,
+an account or a paid plan is done.
 
-1. **`/requested` with real data.** The page and `GET /api/repository-requests`
-   exist and read `repository_requests` (status `submitted`, `reviewing`,
-   `accepted`; the `declined` rows are hidden). Nothing fills that table except
-   the community form, so the page is empty until someone asks. Check it after
-   the next real request. Optional next step: let a maintainer change a row's
-   `status` from the admin console (needs one admin function, so merge the admin
-   routes first).
-2. **"Tell me when `<tool>` is available".** Small form on `/requested` that
-   joins the existing waitlist with a note. Needs one column or one table, a
-   migration and a mail template.
-3. **Signed releases.** Checksums are published but not signed. Needs a
-   cosign/minisign key held by the owner, a signing step in `release.yml`, and a
-   verification step in both installers.
-4. **Homebrew, Scoop and winget packages.** Each needs an owner account and a
-   published manifest. The recipes already name those managers, so a package
-   would mainly improve discovery.
-5. **macOS and Windows install jobs in CI.** `ci.yml` tests Go code on all three
-   systems, but only Linux runs a real install. Add one Ubuntu-less installer
-   test per OS.
-6. **Admin audit trail.** No record of who sent, removed or exported. A new
-   migration (`admin_events`), one insert helper, and a table in the console.
-7. **Page counter.** Needs an analytics choice and a privacy update. Not
+1. **The waitlist cannot send mail yet (owner steps).** `BREVO_API_KEY` and
+   `SUPABASE_ANON_KEY` are not in Vercel, the admin user is not created, and the
+   sender is not verified in Brevo. The steps are in section 3.
+2. **A real mail test cannot run without them.** Join, confirm, press **Send
+   test**, send one real message. Only the owner can do this.
+3. **The requested list is empty.** The page and `GET /api/repository-requests`
+   are live and return `{"requests":[]}`. A row appears only after a real
+   community request, which needs working Brevo and Turnstile settings.
+4. **Signed releases** need a signing key held only by the owner.
+5. **Homebrew, Scoop and winget packages** each need an owner account and a
+   published manifest.
+6. **`vercel git connect`** turns on deploys on push and needs the owner in the
+   browser. Until then `cd web && vercel --prod --yes` is the deploy.
+
+### Code work we chose not to do now
+
+1. **"Tell me when `<tool>` is available".** Needs one column or table, a
+   migration, a mail template, and a free serverless function slot. Vercel gives
+   12 and the project has 12. First merge the seven admin routes into one
+   dynamic route (`web/api/admin/[action].ts`).
+2. **Admin audit trail.** A new migration (`admin_events`), one insert helper,
+   and a table in the console. Blocked by the same 12-function limit.
+3. **macOS and Windows real-install jobs in CI.** `ci.yml` now passes on all
+   three systems for Go tests, the web build and the Linux smoke and Docker
+   tests. A real install of jq on macOS and Windows runners is still missing.
+4. **Page counter.** Needs an analytics choice and a privacy update. Not
    started on purpose: adding analytics now would break the privacy notice.
-8. **Split `web/src/App.tsx`.** It is 543 lines and holds four tabs. A split is
-   safe but touches every visual state, so only do it with a browser check of
-   all tabs afterwards.
-9. **Interest capture on tool pages.** `/tools/<missing>` shows a request link.
+5. **Split `web/src/App.tsx`** (543 lines, four tabs). Safe but touches every
+   visual state, so only do it with a browser check of all tabs afterwards.
+6. **Interest capture on tool pages.** `/tools/<missing>` shows a request link.
    It could submit the name straight into the form.
+7. **Maintainer status change from `/admin`.** A row in `repository_requests`
+   can be moved to `reviewing` or `accepted` only in the Supabase table editor
+   today. Needs one admin function, so merge the admin routes first.
 
 ## 5. How to check your work
 
