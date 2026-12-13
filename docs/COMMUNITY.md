@@ -32,9 +32,12 @@ No domain, Supabase project, Turnstile keys, or Vercel project credentials are s
 announce the forms as live until each step is configured and a production smoke test succeeds.
 
 1. **Create Supabase project.** In its SQL Editor, run
-   `web/supabase/migrations/20260101000000_public_launch.sql`. It creates waitlist, repository-request,
-   install-event, and rate-limit tables. Row-level security is enabled and public `anon`/`authenticated` access
-   is revoked. Do not add public `SELECT` policies. The API uses the service-role key server-side.
+   `web/supabase/migrations/20260101000000_public_launch.sql`, then
+   `web/supabase/migrations/20260201000000_admin_announcements.sql`. They create the waitlist,
+   repository-request, install-event, and rate-limit tables plus the per-recipient announcement tracking and
+   atomic claim/lease functions. Both migrations are idempotent, so rerun the full file if an earlier attempt
+   stopped. Row-level security is enabled and public `anon`/`authenticated` access is revoked. Do not add
+   public `SELECT` policies. The API uses the service-role key server-side.
 2. **Create Cloudflare Turnstile site keys.** Allow the exact production hostname and, if needed, a separate local
    development hostname. The site key is public; the secret key is server-only.
 3. **Import the GitHub repository into Vercel.** Set root directory to `web`, framework to Vite, build command to
@@ -55,6 +58,11 @@ announce the forms as live until each step is configured and a production smoke 
    | `SUPABASE_SERVICE_ROLE_KEY` | Server-only secret | Supabase service-role key; never prefix with `VITE_` |
    | `TURNSTILE_SECRET_KEY` | Server-only secret | Turnstile secret key |
    | `RATE_LIMIT_SECRET` | Server-only secret | At least 32 random characters; generate, for example, with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
+   | `SUPABASE_ANON_KEY` | Server-only (public value) | Supabase anon/publishable key; used by the admin sign-in endpoint only |
+   | `ADMIN_EMAILS` | Server-only | Comma-separated allowlist of admin email addresses. Never add `VITE_` |
+   | `BREVO_API_KEY` | Server-only secret | Brevo API key (free plan, 300 emails/day); never prefix with `VITE_` |
+   | `WAITLIST_FROM_EMAIL` | Server-only | Verified Brevo sender address, e.g. `launch@yourdomain` |
+   | `WAITLIST_FROM_NAME` | Server-only | Optional sender name, e.g. `Install Anything` |
 
    A production build fails if `VITE_SITE_URL` is absent, preventing a deploy with missing canonical links.
    Never commit `.env.local`; `web/.env.example` contains placeholders only.
@@ -68,7 +76,8 @@ announce the forms as live until each step is configured and a production smoke 
    off by default and existing binaries do not start sending data.
 
 The GitHub CLI and Vercel CLI are not required for users of the deployed site. The owner can use the Vercel
-dashboard and GitHub Actions release workflow. The repository has not been deployed by this change.
+dashboard and GitHub Actions release workflow. This documentation does not prove a deployment: confirm the
+migrations, environment variables, Turnstile, and admin sign-in in the live project.
 
 ## User workflow
 
@@ -115,16 +124,60 @@ compiled into the CLI, so it is not dynamically updated between releases.
   atomic database-backed per-network rate limits. Raw addresses are not written to the application tables;
   rate-limit keys are HMACs using the server-only secret and expire. Hosting providers still process ordinary
   network metadata.
-- The API does not send emails. The owner reviews submissions in the private Supabase dashboard, then verifies
-  upstream install instructions and opens/merges a reviewed catalog pull request. Never publish an unreviewed
-  request automatically.
+- Public forms never send email. Only the confirmed admin action in the console can send the launch email. It
+  goes to waitlist rows with recorded consent only, one message per recipient, so no recipient sees another
+  address. Repository requests are reviewed in the console or the private Supabase dashboard. The owner then
+  verifies upstream install instructions and opens/merges a reviewed catalog pull request. Never publish an
+  unreviewed request automatically.
 - Delete waitlist/contact details when they are no longer needed. Install-event rows are retained for 13 months;
   expired rate-limit rows are pruned on API activity. Set a scheduled cleanup if the API can remain idle for
   long periods.
 
-There is no separate admin website. Use the owner's protected Supabase dashboard to review submissions; do not
-give submitters dashboard credentials or add public read policies. The owner should set a private deletion
-contact method in the privacy page before launch. The API does not send confirmation or marketing email.
+## Admin waitlist console
+
+The console is at `/admin`. It is invite-only. The URL is not the security boundary: every admin API validates the
+Supabase access token server-side and checks the `ADMIN_EMAILS` allowlist. A client-side role flag is never trusted.
+
+### Provision the admin account (owner only)
+
+1. In Supabase Dashboard → Authentication → Users, create the admin user with the same address you put in
+   `ADMIN_EMAILS`. Do not enable public signup.
+2. In Authentication → Providers → Email, turn off "Allow new users to sign up". Keep email confirmations on.
+3. Create a free Brevo account, verify one sender address, and create an API key. Brevo rejects sends from an
+   unverified sender. Put the verified address in `WAITLIST_FROM_EMAIL`.
+4. Optional but recommended: add the free Brevo SMTP relay (`smtp-relay.brevo.com`, port 587, SMTP user and SMTP
+   key) under Supabase → Authentication → Emails → SMTP Settings. Supabase's built-in email sender only reaches
+   your own team addresses and allows 2 messages per hour, so it cannot deliver real sign-in mail at launch.
+5. Set `SUPABASE_ANON_KEY`, `ADMIN_EMAILS`, `BREVO_API_KEY`, `WAITLIST_FROM_EMAIL`, and optionally
+   `WAITLIST_FROM_NAME` in Vercel, then redeploy.
+6. Open `/admin`, sign in, and confirm the waitlist loads. Do not send a real campaign until you mean to.
+
+### Sending the launch email
+
+- Write an optional subject and message, tick the confirmation box, and press **Send launch email**. Nothing is sent
+  on deploy or automatically.
+- The server claims a batch of consented recipients with `claim_waitlist_announcement` (`for update skip locked`),
+  sends one Brevo message per recipient, then records the result with `finish_waitlist_announcement`.
+- A recipient is marked `sent` only after a successful provider response, and is never claimed again. A failed send
+  is marked `failed` with a short error and can be retried by the next run. A stale `sending` lease (a crashed run)
+  is retried after ten minutes.
+- One run handles up to 50 recipients. The result panel says when more recipients remain; press the button again.
+- The footer states why the person receives the message and how to ask for deletion. Do not remove it.
+
+### Test the admin flow before launch
+
+```sh
+cd web
+npm run test:api   # mocked Supabase Auth/REST and Brevo responses, no real sends
+```
+
+Then use a non-production Supabase project: create a test admin user, add a test waitlist row with your own address,
+set `WAITLIST_FROM_EMAIL` to a verified test sender, send once, and confirm the row becomes `sent`. Press send again
+and confirm zero messages are claimed. Simulate a failure with an invalid `BREVO_API_KEY` to see `failed`, restore
+the key, and confirm the retry sends once. Remove the test rows afterwards. Never send a real campaign during tests.
+
+Brevo's free plan sends up to 300 emails per day, so one 50-recipient run fits easily. A run stops at 50 recipients;
+press the button again for the rest.
 
 ## Metrics and privacy
 

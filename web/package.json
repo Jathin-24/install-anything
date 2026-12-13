@@ -8,7 +8,7 @@
     "build": "node scripts/generate-catalog.mjs && tsc -b && vite build && node scripts/generate-seo.mjs",
     "typecheck": "tsc -b",
     "lint": "oxlint",
-    "test:api": "node --experimental-strip-types --test api/_lib/validation.test.mjs api/_lib/routes.test.mjs",
+    "test:api": "node --experimental-strip-types --test api/_lib/validation.test.mjs api/_lib/routes.test.mjs api/_lib/admin.test.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

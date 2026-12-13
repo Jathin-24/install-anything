@@ -3,7 +3,8 @@ import PublicIntake from './PublicIntake.tsx'
 import './App.css'
 
 type Probe = { command: string[]; version_regex?: string }
-type Method = { manager: string; packages: string[]; notes?: string }
+type OperatingSystem = 'linux' | 'darwin' | 'windows'
+type Method = { manager: string; packages: string[]; os?: OperatingSystem[]; cask?: boolean; notes?: string }
 type Preset = {
   schema: number
   name: string
@@ -21,10 +22,32 @@ type WorkspaceTool = { name: string; version?: string }
 type Workspace = { schema: 1; name: string; description: string; tools: WorkspaceTool[] }
 
 const managers = ['apt', 'dnf', 'pacman', 'zypper', 'apk', 'brew', 'winget', 'choco', 'scoop']
+const operatingSystems: OperatingSystem[] = ['windows', 'darwin', 'linux']
+const operatingSystemLabels: Record<OperatingSystem, string> = {
+  windows: 'Windows',
+  darwin: 'macOS',
+  linux: 'Linux',
+}
+const managerOperatingSystems: Record<string, OperatingSystem[]> = {
+  apt: ['linux'],
+  dnf: ['linux'],
+  pacman: ['linux'],
+  zypper: ['linux'],
+  apk: ['linux'],
+  brew: ['darwin', 'linux'],
+  winget: ['windows'],
+  choco: ['windows'],
+  scoop: ['windows'],
+}
 const slugPattern = /^[a-z0-9][a-z0-9._-]{0,39}$/
 const binaryPattern = /^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$/
 const packagePattern = /^[A-Za-z0-9][A-Za-z0-9+._:@=/-]{0,99}$/
 const versionPattern = /^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$/
+
+function operatingSystemsForMethod(method: Method): OperatingSystem[] {
+  const supported = managerOperatingSystems[method.manager] ?? []
+  return method.os ? supported.filter((os) => method.os?.includes(os)) : supported
+}
 
 function App() {
   const [presets, setPresets] = useState<Preset[]>([])
@@ -33,6 +56,7 @@ function App() {
   const [loadError, setLoadError] = useState('')
   const [activeTab, setActiveTab] = useState<'discover' | 'workspace' | 'author' | 'community'>('discover')
   const [query, setQuery] = useState('')
+  const [osFilter, setOsFilter] = useState<OperatingSystem | 'all'>('all')
   const [workspaceName, setWorkspaceName] = useState('student-toolkit')
   const [workspaceDescription, setWorkspaceDescription] = useState('')
   const [workspaceTools, setWorkspaceTools] = useState<WorkspaceTool[]>([])
@@ -86,8 +110,12 @@ function App() {
           .toLowerCase()
           .includes(needle)
       })
+      .filter((preset) => (
+        osFilter === 'all' ||
+        preset.methods.some((method) => operatingSystemsForMethod(method).includes(osFilter))
+      ))
       .sort((a, b) => a.name.localeCompare(b.name))
-  }, [presets, query, repositoryByPreset])
+  }, [presets, query, repositoryByPreset, osFilter])
 
   const workspace: Workspace = {
     schema: 1,
@@ -242,8 +270,16 @@ function App() {
         {activeTab === 'discover' && (
           <section className="content-section" id="discover">
             <div className="section-heading">
-              <div><span className="eyebrow">THE CATALOG</span><h2>Start with something solid.</h2><p>Recipes map reviewed GitHub projects to data-only package-manager installs.</p></div>
-              <label className="search-box"><span aria-hidden="true">⌕</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search tools or projects" aria-label="Search catalog" /></label>
+              <div><span className="eyebrow">THE CATALOG</span><h2>Start with something solid.</h2><p>Search reviewed tools, filter by operating system, and inspect the package manager and package IDs used on each platform.</p></div>
+              <div className="catalog-filters">
+                <label className="search-box"><span aria-hidden="true">⌕</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search tools or projects" aria-label="Search catalog" /></label>
+                <label className="platform-filter">Install on
+                  <select value={osFilter} onChange={(event) => setOsFilter(event.target.value as OperatingSystem | 'all')} aria-label="Filter by operating system">
+                    <option value="all">Any OS</option>
+                    {operatingSystems.map((os) => <option key={os} value={os}>{operatingSystemLabels[os]}</option>)}
+                  </select>
+                </label>
+              </div>
             </div>
             {loadError && <div className="error-panel" role="alert">{loadError} Run <code>npm run dev</code> from the web folder so the catalog sync step can prepare the data.</div>}
             {loading ? <div className="loading">Loading reviewed recipes…</div> : (
@@ -251,6 +287,9 @@ function App() {
                 {filteredPresets.map((preset) => {
                   const repo = repositoryByPreset.get(preset.name)
                   const command = repo ? `ia install gh:${repo}` : `ia install ${preset.name}`
+                  const supportedOperatingSystems = operatingSystems.filter((os) =>
+                    preset.methods.some((method) => operatingSystemsForMethod(method).includes(os)),
+                  )
                   return (
                     <article className="recipe-card" key={preset.name}>
                       <div className="card-top">
@@ -261,14 +300,45 @@ function App() {
                       <p className="card-description">{preset.description}</p>
                       <div className="tag-row">{(preset.tags ?? []).slice(0, 3).map((tag) => <span className="tag" key={tag}>{tag}</span>)}</div>
                       {repo && <a className="repo-link" href={`https://github.com/${repo}`} target="_blank" rel="noreferrer">github.com/{repo}<span aria-hidden="true">↗</span></a>}
+                      <div className="platform-summary">
+                        <span>Available on</span>
+                        {supportedOperatingSystems.map((os) => <span className="platform-chip" key={os}>{operatingSystemLabels[os]}</span>)}
+                      </div>
+                      <details className="install-options">
+                        <summary>Show install options by OS</summary>
+                        <div className="install-option-list">
+                          {(osFilter === 'all' ? supportedOperatingSystems : supportedOperatingSystems.filter((os) => os === osFilter)).map((os) => {
+                            const methods = preset.methods.filter((method) => operatingSystemsForMethod(method).includes(os))
+                            return (
+                              <section className="install-platform" key={os}>
+                                <h4>{operatingSystemLabels[os]}</h4>
+                                {methods.map((method) => (
+                                  <div className="install-method" key={`${os}-${method.manager}-${method.packages.join('-')}`}>
+                                    <span className="install-manager">{method.manager}{method.cask ? ' · cask' : ''}</span>
+                                    <code className="install-packages">{method.packages.join(', ')}</code>
+                                    {method.notes && <p className="install-note">{method.notes}</p>}
+                                  </div>
+                                ))}
+                              </section>
+                            )
+                          })}
+                        </div>
+                        <p className="install-options-note">Run the command above with ia; it selects a matching method and shows the exact plan for your system before you approve.</p>
+                      </details>
                       <div className="card-command"><code>{command}</code><button onClick={() => void copy(command)} aria-label={`Copy ${command}`}>Copy</button></div>
                     </article>
                   )
                 })}
-                {!filteredPresets.length && <div className="empty-state">No recipes match that search. Try another term.</div>}
+                {!filteredPresets.length && (
+                  <div className="empty-state">
+                    <p>No reviewed recipe matches {osFilter === 'all' ? 'that search' : `that search for ${operatingSystemLabels[osFilter]}`}.</p>
+                    <p>A recipe becomes installable only after a maintainer verifies its official install sources and package IDs. Request the project and it can be reviewed for the catalog.</p>
+                    <button className="button primary" onClick={() => setActiveTab('community')}>Request a project recipe <span aria-hidden="true">↓</span></button>
+                  </div>
+                )}
               </div>
             )}
-            <div className="catalog-note"><span className="note-icon">i</span><p>The catalog is shipped with ia releases and reviewed through GitHub pull requests. A project slug only works if it has an approved mapping; ia never runs a repository's install script.</p></div>
+            <div className="catalog-note"><span className="note-icon">i</span><p>The catalog is shipped with ia releases and reviewed through GitHub pull requests. A project slug only works if it has an approved mapping; ia never runs a repository's install script. Missing a project? <button className="text-button" onClick={() => setActiveTab('community')}>Request a recipe</button>.</p></div>
           </section>
         )}
 

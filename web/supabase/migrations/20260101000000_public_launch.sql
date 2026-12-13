@@ -48,7 +48,6 @@ alter table public.api_rate_limits enable row level security;
 revoke all on public.waitlist_submissions, public.repository_requests, public.install_events, public.api_rate_limits from anon, authenticated;
 grant all on public.waitlist_submissions, public.repository_requests, public.install_events, public.api_rate_limits to service_role;
 grant usage, select on sequence public.install_events_id_seq to service_role;
-grant usage, select on sequence public.waitlist_submissions_id_seq, public.repository_requests_id_seq to service_role;
 
 create or replace function public.consume_public_rate_limit(
   p_subject_hash text,
