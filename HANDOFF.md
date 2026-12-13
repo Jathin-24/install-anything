@@ -353,3 +353,9 @@ Owner steps still open:
   still unconfirmed; next step is one admin Send test. If it fails with a
   plan restriction, verify the owner address as a destination address or
   move to Workers Paid.
+- Owner verified their Gmail as a Cloudflare destination address. A real
+  waitlist join in the browser then returned the success message ("Check
+  your email..."), and no new error appeared in the live logs. Confirmation
+  mail works to verified destinations. Sending to arbitrary waitlist
+  addresses still needs Workers Paid; until then only verified addresses
+  receive mail. Brave/IP prompt is Brevo noise and is ignored.
