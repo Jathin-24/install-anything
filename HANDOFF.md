@@ -6,7 +6,7 @@ This note is for the next AI/developer continuing the work. Do not copy secrets 
 
 ## Product intent and launch scope
 
-- **Catalog experience:** visitors search a CLI/tool, choose Windows, macOS or Linux, and see the reviewed
+- **Catalog experience:** visitors search for a CLI/tool, choose Windows, macOS or Linux, and see the reviewed
   package-manager method and package IDs for each supported OS. The site says that `ia` selects a matching method
   and shows the plan locally before approval.
 - **Trust boundary:** only reviewed preset data is installable. Do not guess package IDs, clone arbitrary
@@ -19,31 +19,42 @@ This note is for the next AI/developer continuing the work. Do not copy secrets 
   state tracks success/failure, and successful recipients are never claimed again.
 - **AI/system detection:** not implemented. Do not advertise it as live.
 
-## Current state
+## Current state (checked 2026-12-13)
 
-- Branch: `feature/community-presets-roadmap`. The working tree is clean after this session.
-- Live website: https://install-anything.vercel.app (Vercel root is `web`).
-- The catalog has 13 reviewed presets and 11 GitHub aliases. OpenClaw is **not** verified and must not be added
-  without official install sources and package IDs.
-- The generated files `web/public/data/presets.json` and `catalog.json` are gitignored; use `git add -f` if a
-  catalog change must be committed.
-- Production Supabase, Turnstile, Brevo and Vercel settings are **not** verified. `web/.env` may hold secrets.
-  Never read, print, copy or commit it; never ask the user to paste secrets into chat.
-- No release tag exists yet, so the one-line installers on the site fail until `v0.1.0` is published.
+- Branch `feature/community-presets-roadmap` holds all site work. `origin/main` is still at `c8cc6be`, so
+  **production serves the old site**: `/tools/node` and `/admin` return 404 on the live domain until `main` moves.
+- Release **v0.1.0** is published from tag `v0.1.0` at commit `183924c`. Assets: `ia_linux_amd64`,
+  `ia_linux_arm64`, `ia_darwin_amd64`, `ia_darwin_arm64`, `ia_windows_amd64.exe`, `ia_windows_arm64.exe`,
+  `install.sh`, `install.ps1`, `checksums.txt`.
+- The released Windows binary was downloaded and run here: checksum matched, `ia version` printed
+  `ia 0.1.0 (commit 183924c, windows/amd64)`, `ia doctor --json` returned a report, and
+  `ia upgrade --self` said "ia is up to date". The live installer and self-upgrade work.
+- The production Supabase project has every column and RPC from all three migrations (`confirm_token`,
+  `confirmed_at`, `unsubscribe_token`, `unsubscribed_at`, `claim_waitlist_announcement`,
+  `finish_waitlist_announcement`, `consume_public_rate_limit`). Checked by reading the project schema.
+- Vercel production variables already set: `VITE_SITE_URL`, `VITE_TURNSTILE_SITE_KEY`, `PUBLIC_SITE_ORIGIN`,
+  `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `TURNSTILE_SECRET_KEY`, `RATE_LIMIT_SECRET`,
+  `IA_TELEMETRY_ENDPOINT`, and now `WAITLIST_FROM_NAME`.
+- Still missing in Vercel: `SUPABASE_ANON_KEY`, `ADMIN_EMAILS`, `BREVO_API_KEY`, `WAITLIST_FROM_EMAIL`.
+  Without them the admin console cannot sign in and the waitlist cannot send the confirmation mail.
+- Generated files `web/public/data/presets.json` and `catalog.json` are tracked with `git add -f`, so a Vercel build
+  of `web/` alone still has the catalog.
+- No release signing (cosign or minisign) yet. Checksums are published, but not signed.
+- `web/.env` and `web/.env.local` may hold secrets. Never read, print, copy or commit them; never ask the user to
+  paste secrets into chat.
 
 ## What is built
 
 Web:
 - `/` — hero with the ia install card (OS tabs, no browser redirect), "two ways to install" section, catalog with an
-  OS filter and per-OS package IDs, workspaces, local preset drafting, community forms.
-- OS detection: the hero install tab defaults to the visitor's system. `/?tools=node,git` opens the workspace builder
-  with those tools already selected.
+  OS filter that starts on the visitor's system, workspaces, local preset drafting, community forms.
+- `/?tools=node,git` opens the workspace builder with those tools already selected.
 - `/tools/<name>` — shareable reviewed-recipe page with the command and the package ID per OS. Unknown names show a
   request path. `web/vercel.json` rewrites `/tools/*` to `index.html`.
 - `/admin` — sign-in, confirmed/unconfirmed state, pagination, sent-today counter (free Brevo limit is 300/day),
   CSV export, send test to an allowlisted address, row removal, and the confirmed launch send.
 - Waitlist: `POST /api/waitlist` stores random confirm/unsubscribe tokens and sends one confirmation email.
-  `GET /api/confirm?token=` and `GET /api/unsubscribe?token=` return small self-contained pages.
+  `GET /api/confirm?token=` and `GET /api/unsubscribe?token=` share one handler (`web/api/_lib/tokenPage.ts`).
 - Dark purple theme across the site, admin and the privacy page. Skip link, live copy notice, violet focus rings.
 
 CLI:
@@ -51,46 +62,47 @@ CLI:
 - `ia doctor --json` — the doctor report as JSON for bug reports.
 - `ia completion bash|zsh|fish|powershell` — completion scripts.
 
-## Checks run in this session
+Server code layout:
+- `web/api/_lib/supabase.ts` — project URL check and the service-role request helper (one copy).
+- `web/api/_lib/tokenPage.ts` — the shared confirm/unsubscribe handler.
+- `web/api/_lib/http.ts` — origin, JSON body, rate limit, Turnstile, insert.
+- `web/api/_lib/admin.ts` — bearer token, Supabase Auth check, allowlist, query params.
 
-- `cd web && npm run test:api` — 30 of 30 pass (auth, allowlist, pagination, CSV escaping, removal confirmation,
-  test-recipient allowlist, confirm/unsubscribe tokens, double opt-in storage, Brevo confirmation mail, send retry).
-- `npm run build` — passed. `npm run lint` — 0 warnings, 0 errors.
-- `go build ./...` and `go test ./internal/cli` — passed.
-- Browser: home (1280 and 390 px), catalog cards, opened install-options panel, Workspaces, Create a template,
-  Community, `/admin` sign-in, `/privacy.html`, `/tools/node`, `/tools/openclaw`, `/?tools=node,git`.
-- Not checked: a signed-in admin table, a real confirmation email, a real launch send. All need Supabase and Brevo.
+## Checks run
+
+- `cd web && npm run lint` — 0 warnings, 0 errors.
+- `npm run test:api` — 30 of 30 pass.
+- `npm run build` — passed.
+- `go build ./...` and `go test ./...` — passed.
+- Browser: home (1280 and 390 px), catalog cards, install panel, Workspaces, Create a template, Community,
+  `/admin` sign-in, `/privacy.html`, `/tools/node`, `/tools/openclaw`, `/?tools=node,git`, and the catalog filter
+  starting on Windows.
+- Not checked: a signed-in admin table, a real confirmation email, a real launch send. They need the missing
+  Vercel values.
 
 ## Remaining work before launch
 
-### A. Owner-only steps
+1. **Move `main` to the feature branch** so Vercel builds the new site. Confirm this first; it publishes the site.
+2. **Add the four Vercel values:** `SUPABASE_ANON_KEY` (public key from Supabase, Settings → API),
+   `ADMIN_EMAILS` (the admin address), `BREVO_API_KEY` (create a key with Transactional email → All, not
+   "Restricted" with no permissions), `WAITLIST_FROM_EMAIL` (a sender verified in Brevo). Redeploy after they are set.
+3. **Create the admin user** in Supabase Auth, turn public signup off, and use the same address in `ADMIN_EMAILS`.
+4. **One real test:** join the waitlist, open the confirmation mail, check the row in `/admin`, press **Send test**,
+   send one real message, press send again and confirm zero claims. Remove the test rows.
+5. Optional: add Brevo SMTP to Supabase Auth, so sign-in mail is not limited to 2 messages per hour.
 
-1. Publish a release (`git tag v0.1.0 && git push origin v0.1.0`). This enables the installers and
-   `ia upgrade --self`.
-2. Run all three migrations in Supabase: `20260101000000_public_launch.sql`,
-   `20260201000000_admin_announcements.sql`, `20260301000000_waitlist_double_opt_in.sql`.
-3. Create the admin user in Supabase Auth, turn public signup off, add the address to `ADMIN_EMAILS`.
-4. Create a free Brevo account, verify the sender, set `BREVO_API_KEY`, `WAITLIST_FROM_EMAIL` (and optional
-   `WAITLIST_FROM_NAME`) in Vercel. Optional: use Brevo SMTP in Supabase Auth.
-5. Set the remaining Vercel variables and redeploy: `VITE_SITE_URL`, `VITE_TURNSTILE_SITE_KEY`,
-   `PUBLIC_SITE_ORIGIN`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ANON_KEY`, `TURNSTILE_SECRET_KEY`,
-   `RATE_LIMIT_SECRET`. Never prefix secrets with `VITE_`.
-6. Test in a real browser: join the waitlist, open the confirmation link, press **Send test**, send one real message,
-   press send again and confirm zero claims. Remove the test rows.
-7. Keep `IA_TELEMETRY_ENDPOINT` in GitHub Actions repository Variables, not Vercel.
+## Not started (next work)
 
-### B. Known gaps (next work, not started)
-
-- Signed remote catalog updates, so a recipe change does not need a CLI release.
-- macOS and Windows CI jobs; only Ubuntu/apt installs have been tested for real.
-- Homebrew, Scoop and winget distribution, plus signed releases, as an alternative to `curl | sh`.
-- A "requested recipes" public page, and a quickstart page.
-- Admin audit trail, and a split of the large `web/src/App.tsx`.
-- A page for install failures that points at `ia.log`.
+- A `/requested` page that lists asked-for tools and their review status.
+- "Tell me when `<tool>` is available" interest capture.
+- Signed catalog snapshots for `ia catalog update`.
+- macOS and Windows CI install jobs, and a "tested on" line per recipe.
+- Homebrew, Scoop and winget packages, and signed releases.
+- Quickstart page, "install failed" help page, admin audit trail, split of `App.tsx`, `npm audit` and CSP in CI.
 
 ## Git and deployment constraints
 
-- Do not push or deploy unless the user asks.
+- Do not push to `main` or deploy unless the user asks.
 - Do not stage unrelated file-mode changes (`scripts/*.sh`, `tests/e2e/*.sh`) or the owner's `web/.gitignore` edits.
 - Never send a real campaign during tests. Never ask for passwords or secret keys in chat.
 
