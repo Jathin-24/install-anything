@@ -218,6 +218,7 @@ function App() {
 
   return (
     <div className="app-shell">
+      <div className="hero-shell">
       <header className="topbar">
         <a className="brand" href="#" aria-label="Install Anything home">
           <span className="brand-mark">ia</span>
@@ -232,32 +233,26 @@ function App() {
         <a className="github-link" href="https://github.com/Jathin-24/install-anything" target="_blank" rel="noreferrer">GitHub <span aria-hidden="true">↗</span></a>
       </header>
 
-      <main>
         <section className="hero">
           <div className="hero-copy">
-            <span className="eyebrow"><span className="status-dot" /> REVIEWED RECIPES · OPEN SOURCE</span>
-            <h1>One setup.<br /><span>Any environment.</span></h1>
-            <p>Find trusted developer tools, compose a project workspace, and let the ia CLI show exactly what it will install before you approve.</p>
+            <span className="hero-badge"><span className="badge-tag">Waitlist</span> Early access is open <span aria-hidden="true">→</span></span>
+            <h1>Every CLI. Every OS.<br /><span>One safe install plan.</span></h1>
+            <p>Search a reviewed tool and see the exact package-manager command for Windows, macOS, or Linux — before anything runs on your machine.</p>
             <div className="hero-actions">
-              <button className="button primary" onClick={() => setActiveTab('discover')}>Explore the catalog <span aria-hidden="true">↓</span></button>
-              <button className="button secondary" onClick={() => setActiveTab('workspace')}>Build a workspace</button>
+              <button className="button primary" onClick={() => setActiveTab('community')}>Join the launch waitlist</button>
+              <button className="button ghost" onClick={() => setActiveTab('discover')}>Explore the catalog <span aria-hidden="true">↓</span></button>
             </div>
+            <button className="hero-command" type="button" onClick={() => void copy('ia install gh:nodejs/node')} aria-label="Copy the example install command">
+              <span className="command-prompt" aria-hidden="true">$</span>
+              <code>ia install gh:nodejs/node</code>
+              <span className="command-copy">Copy</span>
+            </button>
+            <p className="hero-platforms">Windows · macOS · Linux — one reviewed plan per OS</p>
           </div>
-          <div className="terminal-card" aria-label="Example installation command">
-            <div className="terminal-top"><span /><span /><span /><b>ia — safe by design</b></div>
-            <div className="terminal-body">
-              <p><span className="terminal-muted">$</span> ia install gh:nodejs/node</p>
-              <p className="terminal-success">Plan: install node (via winget)</p>
-              <p className="terminal-muted">  1. winget install OpenJS.NodeJS.LTS</p>
-              <p className="terminal-question">Proceed? [y/N] <i>_</i></p>
-              <div className="terminal-rule" />
-              <p className="terminal-caption">Preview first. Nothing runs without your approval.</p>
-            </div>
-          </div>
-          <div className="hero-orb orb-one" />
-          <div className="hero-orb orb-two" />
         </section>
+      </div>
 
+      <main>
         <div className="trust-strip">
           <span><b>01</b> Reviewed catalog</span>
           <span><b>02</b> Local installation</span>

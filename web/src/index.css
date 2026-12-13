@@ -16,7 +16,7 @@
 }
 
 * { box-sizing: border-box; }
-html { min-width: 320px; scroll-behavior: smooth; }
+html { min-width: 320px; scroll-behavior: smooth; overflow-x: clip; }
 body { min-width: 320px; min-height: 100vh; margin: 0; }
 button,
 input,
