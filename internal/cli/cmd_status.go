@@ -102,7 +102,17 @@ func cmdStatus(ctx context.Context, a *App, args []string) error {
 	untracked := 0
 	for _, p := range reg.All() {
 		d := a.detectFull(ctx, p, info)
-		entry, tracked := st.Get(p.Name)
+		// Tracked means on this PC (host). A WSL or Docker record alone
+		// does not claim the host copy.
+		entry, tracked := st.GetEnv(p.Name, "")
+		if !tracked {
+			// Old files may hold a wsl/docker record under the plain key.
+			if e, ok := st.GetEnv(p.Name, "wsl"); ok {
+				entry, tracked = e, false
+			} else if e, ok := st.GetEnv(p.Name, "docker"); ok {
+				entry, tracked = e, false
+			}
+		}
 		rows = append(rows, func() statusRow {
 			row := buildStatusRow(p, d, info, entry, tracked)
 			row.InWSL = a.Scanner.WSLDetect(ctx, info, p.Detect).Installed

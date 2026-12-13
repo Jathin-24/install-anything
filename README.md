@@ -18,6 +18,8 @@ ia uninstall git
 ia setup                  # first-run check: OS, package manager, sudo, next steps
 ia doctor                 # check this machine and ia's own health
 ia doctor --json          # the same report as JSON, for bug reports and scripts
+ia doctor --fix-state     # repair a damaged list file (backs up the old one first)
+ia status                 # installed / not installed for every tool, host + WSL + Docker
 ia completion bash        # shell completion (bash, zsh, fish, powershell)
 ia scan --json            # what ia detects (OS, distro, WSL, package managers)
 ia telemetry status       # optional install metrics are off by default
@@ -114,7 +116,7 @@ These limits are tracked in the [roadmap](docs/ROADMAP.md).
 ## Where ia keeps things
 
 `~/.config/ia` on Linux, `~/Library/Application Support/ia` on macOS, `%AppData%\ia` on Windows
-(override with the `IA_HOME` environment variable): `state.json` (what ia installed), `ia.log`,
+(override with the `IA_HOME` environment variable): `state.json` (what ia installed; one record per tool per place: host, WSL, Docker), `ia.log`,
 `telemetry.json` (only after opt-in), and `presets/`.
 
 ## Test it
@@ -154,6 +156,12 @@ scripts/  tests/e2e/    installers, release build, smoke + Docker tests
 web/                    catalog browser, workspace builder, and local preset authoring UI
 docs/                   PRESETS.md, TESTING.md, ROADMAP.md
 ```
+
+## If something goes wrong
+
+- Wrong word? `ia` suggests the right command (for example `instal` -> `install`).
+- List file damaged? Run `ia doctor --fix-state`. It saves a copy of the old file, starts a clean list, then `ia status --adopt` tracks tools already on the PC.
+- Tool installed but not seen? Run `ia status`. It says installed, not installed, or not on PATH yet, for host, WSL, and Docker.
 
 ## Known limits of v1
 

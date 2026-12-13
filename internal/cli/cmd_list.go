@@ -34,9 +34,13 @@ func cmdList(ctx context.Context, a *App, args []string) error {
 		return nil
 	}
 	tw := tabwriter.NewWriter(a.Out, 0, 4, 2, ' ', 0)
-	fmt.Fprintln(tw, "NAME\tVERSION\tMANAGER\tINSTALLED")
+	fmt.Fprintln(tw, "NAME\tVERSION\tMANAGER\tWHERE\tINSTALLED")
 	for _, e := range entries {
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", e.Name, e.Version, e.Manager, e.InstalledAt.Format("2006-01-02"))
+		where := e.Env
+		if where == "" {
+			where = "host"
+		}
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", e.Name, e.Version, e.Manager, where, e.InstalledAt.Format("2006-01-02"))
 	}
 	return tw.Flush()
 }

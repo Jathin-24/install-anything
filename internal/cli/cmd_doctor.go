@@ -3,10 +3,13 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/Jathin-24/install-anything/internal/state"
 )
 
 func init() {
@@ -46,8 +49,26 @@ func orNone(list []string) string {
 func cmdDoctor(ctx context.Context, a *App, args []string) error {
 	fs := newFlagSet("doctor")
 	asJSON := fs.Bool("json", false, "")
-	if _, err := parse(fs, args, "ia doctor [--json]"); err != nil {
+	fixState := fs.Bool("fix-state", false, "")
+	if _, err := parse(fs, args, "ia doctor [--json] [--fix-state]"); err != nil {
 		return err
+	}
+	if *fixState {
+		st := a.store()
+		if _, err := st.List(); err != nil {
+			var corrupt *state.CorruptError
+			if errors.As(err, &corrupt) {
+				backup, ferr := st.BackupCorrupt()
+				if ferr != nil {
+					return ferr
+				}
+				fmt.Fprintf(a.Out, "State file was corrupt. Moved it to %s and started a clean list. Run `ia status --adopt` to track tools already on this PC.\n", backup)
+				return nil
+			}
+			return err
+		}
+		fmt.Fprintln(a.Out, "State file is fine. Nothing to fix.")
+		return nil
 	}
 	fails := 0
 	checks := []doctorCheck{}

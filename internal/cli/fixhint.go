@@ -46,6 +46,8 @@ func fixHint(plan *planner.Plan, err error) string {
 	}
 	msg := err.Error()
 	switch {
+	case strings.Contains(msg, "state file is corrupt"):
+		return "Fix hint: your ia list file is damaged. Run `ia doctor --fix-state` to save a copy and start clean, then run `ia status --adopt` to track tools again."
 	case strings.Contains(msg, "no WSL distro"):
 		return "Fix hint: install Ubuntu with `wsl.exe --install -d Ubuntu`, open Ubuntu once to finish setup, then run the same command again."
 	case strings.Contains(msg, "Docker is installed but not running") || strings.Contains(msg, "Docker Desktop"):

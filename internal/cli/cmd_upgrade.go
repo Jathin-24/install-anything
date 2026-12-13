@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/Jathin-24/install-anything/internal/executor"
 	"github.com/Jathin-24/install-anything/internal/pkgmgr"
@@ -50,8 +51,13 @@ func cmdUpgrade(ctx context.Context, a *App, args []string) error {
 		if err != nil {
 			return err
 		}
+		// One row per place, so upgrade --all touches host, WSL, Docker.
 		for _, e := range entries {
-			names = append(names, e.Name)
+			place := e.Env
+			if place == "host" {
+				place = ""
+			}
+			names = append(names, e.Name+"\x00"+place)
 		}
 		if len(names) == 0 {
 			fmt.Fprintln(a.Out, "Nothing installed by ia yet. Try: ia install git")
@@ -68,16 +74,23 @@ func cmdUpgrade(ctx context.Context, a *App, args []string) error {
 	info := a.Scanner.Scan(ctx)
 	failures := 0
 	for _, n := range names {
-		name, _ := splitNameVersion(n)
+		argName, argEnv, _ := strings.Cut(n, "\x00")
+		name, _ := splitNameVersion(argName)
 		p, err := a.lookup(reg, name)
 		if err != nil {
 			return err
 		}
 		via := f.via
 		env := f.in
-		entry, known := st.Get(p.Name)
+		if argEnv != "" && env == "" {
+			env = argEnv
+		}
+		// No place given: upgrade the tracked place. --all already lists
+		// one row per place, so this only picks a default for one name.
+		entry, known := st.Get(p.Name, env)
 		if entry.Env != "" && entry.Env != "host" && env == "" {
 			env = entry.Env
+			entry, known = st.GetEnv(p.Name, env)
 		}
 		if via == "" && known && env == "" {
 			via = entry.Manager

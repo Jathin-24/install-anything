@@ -1,5 +1,9 @@
 // Package state remembers which tools ia installed, so `ia list` and
 // `ia upgrade --all` work like pip's list/upgrade.
+//
+// A tool can be tracked once per place: once on this PC (host), once
+// inside WSL, and once in Docker. The file key is name + place, so
+// installing jq in WSL does not erase the Docker record for jq.
 package state
 
 import (
@@ -20,6 +24,39 @@ type Entry struct {
 	// the default WSL distro) or "docker" (inside the ia-<tool> container).
 	Env         string    `json:"env,omitempty"`
 	InstalledAt time.Time `json:"installed_at"`
+}
+
+func (e Entry) place() string {
+	switch e.Env {
+	case "wsl", "docker":
+		return e.Env
+	default:
+		return "host"
+	}
+}
+
+// Key is the file key for one entry: name for host (so old files stay
+// readable), name+""+env for wsl/docker.
+func (e Entry) Key() string {
+	if p := e.place(); p != "host" {
+		return e.Name + "@" + p
+	}
+	return e.Name
+}
+
+func keyFor(name, env string) string {
+	return Entry{Name: name, Env: env}.Key()
+}
+
+// CorruptError marks a state file that cannot be read. Callers can show
+// the user how to fix it instead of a raw file error.
+type CorruptError struct {
+	Path string
+	Err  error
+}
+
+func (e *CorruptError) Error() string {
+	return "state file is corrupt (" + e.Path + "): " + e.Err.Error() + " - run `ia doctor --fix-state` to back it up and start clean, or restore it from a copy"
 }
 
 type file struct {
@@ -57,7 +94,7 @@ func (s *Store) read() (file, error) {
 		return f, err
 	}
 	if err := json.Unmarshal(data, &f); err != nil {
-		return f, errors.New("state file is corrupt (" + s.path + "): " + err.Error())
+		return f, &CorruptError{Path: s.path, Err: err}
 	}
 	if f.Installed == nil {
 		f.Installed = map[string]Entry{}
@@ -98,43 +135,106 @@ func (s *Store) List() ([]Entry, error) {
 	for _, e := range f.Installed {
 		out = append(out, e)
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Name != out[j].Name {
+			return out[i].Name < out[j].Name
+		}
+		return out[i].place() < out[j].place()
+	})
 	return out, nil
 }
 
-// Get returns one entry.
-func (s *Store) Get(name string) (Entry, bool) {
+// Get returns one entry. With no env it returns the host entry, and
+// falls back to any place when there is no host entry (old behaviour
+// for callers that only know the name).
+func (s *Store) Get(name string, env ...string) (Entry, bool) {
 	f, err := s.read()
 	if err != nil {
 		return Entry{}, false
 	}
-	e, ok := f.Installed[name]
+	if len(env) > 0 && env[0] != "" {
+		e, ok := f.Installed[keyFor(name, env[0])]
+		return e, ok
+	}
+	if e, ok := f.Installed[name]; ok {
+		return e, true
+	}
+	for _, key := range []string{name + "@wsl", name + "@docker"} {
+		if e, ok := f.Installed[key]; ok {
+			return e, true
+		}
+	}
+	return Entry{}, false
+}
+
+// GetEnv returns the entry for one place exactly (host = no suffix).
+func (s *Store) GetEnv(name, env string) (Entry, bool) {
+	f, err := s.read()
+	if err != nil {
+		return Entry{}, false
+	}
+	e, ok := f.Installed[keyFor(name, env)]
 	return e, ok
 }
 
-// Record adds or replaces an entry, keeping the original install time when the
-// tool was already recorded.
+// HasEnv reports whether a tool is tracked in a place.
+func (s *Store) HasEnv(name, env string) bool {
+	_, ok := s.GetEnv(name, env)
+	return ok
+}
+
+// BackupCorrupt moves a corrupt state file aside (state.json.corrupt-<time>)
+// and starts a fresh empty file. It returns the backup path.
+func (s *Store) BackupCorrupt() (string, error) {
+	backup := s.path + ".corrupt-" + time.Now().UTC().Format("20060102-150405")
+	if _, err := os.Stat(s.path); err == nil {
+		if err := os.Rename(s.path, backup); err != nil {
+			return "", err
+		}
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return "", err
+	}
+	if err := s.write(file{Schema: 1, Installed: map[string]Entry{}}); err != nil {
+		return backup, err
+	}
+	return backup, nil
+}
+
+// Record adds or replaces an entry for its place, keeping the original
+// install time when the tool was already tracked in that place. A host
+// entry keeps the plain name key, so old files stay valid.
 func (s *Store) Record(e Entry) error {
 	f, err := s.read()
 	if err != nil {
 		return err
 	}
-	if old, ok := f.Installed[e.Name]; ok && e.InstalledAt.IsZero() {
+	key := e.Key()
+	if e.Env == "" {
+		e.Env = "host"
+	}
+	if old, ok := f.Installed[key]; ok && e.InstalledAt.IsZero() {
 		e.InstalledAt = old.InstalledAt
 	}
 	if e.InstalledAt.IsZero() {
 		e.InstalledAt = time.Now().UTC()
 	}
-	f.Installed[e.Name] = e
+	f.Installed[key] = e
 	return s.write(f)
 }
 
-// Remove deletes an entry (no error if it was not there).
-func (s *Store) Remove(name string) error {
+// Remove deletes entries. With no env it deletes every place for the
+// tool. With an env it deletes only that place.
+func (s *Store) Remove(name string, env ...string) error {
 	f, err := s.read()
 	if err != nil {
 		return err
 	}
-	delete(f.Installed, name)
+	if len(env) > 0 && env[0] != "" {
+		delete(f.Installed, keyFor(name, env[0]))
+	} else {
+		delete(f.Installed, name)
+		delete(f.Installed, name+"@wsl")
+		delete(f.Installed, name+"@docker")
+	}
 	return s.write(f)
 }

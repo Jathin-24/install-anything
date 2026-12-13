@@ -48,6 +48,33 @@ func TestNoArgsShowsHelp(t *testing.T) {
 	}
 }
 
+func TestUnknownCommandTypoSuggestion(t *testing.T) {
+	a, _, errb := newTestApp(t)
+	if code := a.Run(context.Background(), []string{"instal"}); code != 2 {
+		t.Fatalf("want exit 2, got %d", code)
+	}
+	if !strings.Contains(errb.String(), "Did you mean: ia install") {
+		t.Fatalf("stderr: %q", errb.String())
+	}
+	if got := nearestCommand("zzzzzz"); got != "" {
+		t.Fatalf("far word must have no suggestion, got %q", got)
+	}
+}
+
+func TestDoctorFixStateRepairsCorruptFile(t *testing.T) {
+	dir := t.TempDir()
+	var out, errb bytes.Buffer
+	a := &App{In: strings.NewReader(""), Out: &out, Err: &errb, Home: dir}
+	writeFile(t, a.store().Path(), "{not json")
+	code := a.Run(context.Background(), []string{"doctor", "--fix-state"})
+	if code != 0 || !strings.Contains(out.String(), "State file was corrupt") {
+		t.Fatalf("code=%d out=%q err=%q", code, out.String(), errb.String())
+	}
+	if entries, err := a.store().List(); err != nil || len(entries) != 0 {
+		t.Fatalf("after fix: entries=%v err=%v", entries, err)
+	}
+}
+
 func TestUnknownCommand(t *testing.T) {
 	a, _, errb := newTestApp(t)
 	if code := a.Run(context.Background(), []string{"bogus"}); code != 2 {

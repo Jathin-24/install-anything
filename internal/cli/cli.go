@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"sort"
+	"strings"
 	"text/tabwriter"
 
 	"github.com/Jathin-24/install-anything/internal/executor"
@@ -111,6 +112,9 @@ func (a *App) Run(ctx context.Context, args []string) int {
 	cmd, ok := commands[args[0]]
 	if !ok {
 		fmt.Fprintf(a.Err, "ia: unknown command %q\n\n", args[0])
+		if near := nearestCommand(args[0]); near != "" {
+			fmt.Fprintf(a.Err, "Did you mean: ia %s - run `ia %s -h` for its options.\n\n", near, near)
+		}
 		a.help(a.Err)
 		return 2
 	}
@@ -131,6 +135,54 @@ func (a *App) Run(ctx context.Context, args []string) int {
 		fmt.Fprintf(a.Err, "ia: %v\n", err)
 		return 1
 	}
+}
+
+// nearestCommand finds the closest known command name for a typo,
+// using edit distance. It only suggests; it never runs anything.
+func nearestCommand(typed string) string {
+	best, bestScore := "", 1<<30
+	for name := range commands {
+		if d := levenshtein(strings.ToLower(typed), strings.ToLower(name)); d < bestScore {
+			best, bestScore = name, d
+		}
+	}
+	// A different word length or a large gap means no good match.
+	if best == "" || bestScore > 3 || (len(typed) < 4 && bestScore > 1) {
+		return ""
+	}
+	return best
+}
+
+func levenshtein(a, b string) int {
+	la, lb := len(a), len(b)
+	prev := make([]int, lb+1)
+	for j := 0; j <= lb; j++ {
+		prev[j] = j
+	}
+	for i := 1; i <= la; i++ {
+		cur := make([]int, lb+1)
+		cur[0] = i
+		for j := 1; j <= lb; j++ {
+			cost := 1
+			if a[i-1] == b[j-1] {
+				cost = 0
+			}
+			cur[j] = min3(cur[j-1]+1, prev[j]+1, prev[j-1]+cost)
+		}
+		prev = cur
+	}
+	return prev[lb]
+}
+
+func min3(a, b, c int) int {
+	m := a
+	if b < m {
+		m = b
+	}
+	if c < m {
+		m = c
+	}
+	return m
 }
 
 func (a *App) help(w io.Writer) {

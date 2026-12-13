@@ -39,9 +39,10 @@ func cmdUninstall(ctx context.Context, a *App, args []string) error {
 		}
 		via := f.via
 		env := f.in
-		entry, tracked := st.Get(p.Name)
+		entry, tracked := st.Get(p.Name, env)
 		if entry.Env != "" && entry.Env != "host" && env == "" {
 			env = entry.Env
+			entry, tracked = st.GetEnv(p.Name, env)
 		}
 		if tracked && via == "" && env == "" {
 			via = entry.Manager
@@ -53,9 +54,18 @@ func cmdUninstall(ctx context.Context, a *App, args []string) error {
 		switch outcome {
 		case executor.OutcomeDone:
 			fmt.Fprintf(a.Out, "\n[ok] %s removed\n", p.Name)
-			st.Remove(p.Name)
+			if err := st.Remove(p.Name, env); err != nil {
+				fmt.Fprintf(a.Err, "warning: could not update the state file: %v\n", err)
+			}
 		case executor.OutcomeSkipped:
-			st.Remove(p.Name) // gone already: keep the state file honest
+			of := env
+			if of == "" {
+				of = "host"
+			}
+			// Only that place record goes. Other places keep theirs.
+			if err := st.Remove(p.Name, of); err != nil {
+				fmt.Fprintf(a.Err, "warning: could not update the state file: %v\n", err)
+			} // gone already: keep the state file honest
 		}
 	}
 	return nil

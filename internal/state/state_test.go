@@ -61,6 +61,37 @@ func TestCorruptFileIsReportedNotOverwritten(t *testing.T) {
 	}
 }
 
+func TestEnvEntriesCoexist(t *testing.T) {
+	s := New(t.TempDir())
+	s.Record(Entry{Name: "jq", Manager: "apt", Env: "wsl", Version: "1.8.1"})
+	s.Record(Entry{Name: "jq", Manager: "apt", Env: "docker", Version: "1.6"})
+	s.Record(Entry{Name: "jq", Manager: "scoop", Version: "1.7"})
+	list, _ := s.List()
+	if len(list) != 3 {
+		t.Fatalf("want 3 place entries, got %+v", list)
+	}
+	if e, ok := s.GetEnv("jq", "wsl"); !ok || e.Version != "1.8.1" {
+		t.Fatalf("wsl entry: %+v %v", e, ok)
+	}
+	if e, ok := s.GetEnv("jq", ""); !ok || e.Version != "1.7" {
+		t.Fatalf("host entry: %+v %v", e, ok)
+	}
+	if err := s.Remove("jq", "wsl"); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := s.GetEnv("jq", "wsl"); ok {
+		t.Fatal("wsl entry should be gone")
+	}
+	if _, ok := s.GetEnv("jq", "docker"); !ok {
+		t.Fatal("docker entry must stay")
+	}
+	if _, err := s.BackupCorrupt(); err != nil {
+		t.Fatal(err)
+	}
+	if list, _ := s.List(); len(list) != 0 {
+		t.Fatalf("after backup want empty, got %+v", list)
+	}
+}
 func TestDefaultDirHonoursIAHome(t *testing.T) {
 	t.Setenv("IA_HOME", "/custom/place")
 	if DefaultDir() != "/custom/place" {
