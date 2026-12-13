@@ -1,5 +1,5 @@
 .app-shell {
-  width: min(100% - 48px, 1240px);
+  width: min(100% - 48px, 1400px);
   margin: 0 auto;
 }
 
@@ -715,7 +715,7 @@ h1 span {
 }
 
 @media (max-width: 620px) {
-  .app-shell { width: min(100% - 28px, 1240px); }
+  .app-shell { width: min(100% - 28px, 1400px); }
   .topbar { height: auto; min-height: 70px; flex-wrap: wrap; gap: 8px; padding: 12px 0; }
   .brand { font-size: 13px; }
   .nav-tabs { order: 3; width: 100%; justify-content: space-between; gap: 2px; }
@@ -941,3 +941,21 @@ h1 span {
 @media (max-width: 880px) {
   .tool-grid { grid-template-columns: 1fr; }
 }
+
+/* ---------- Wider, richer pass ---------- */
+.content-section { padding: 88px 0 80px; }
+.recipe-card { padding: 20px; border-radius: 14px; background: linear-gradient(160deg, #ffffff10, #ffffff06); }
+.recipe-card:hover { border-color: #ffffff3a; }
+.card-description { font-size: 12.5px; line-height: 1.65; min-height: 42px; }
+.hero h1 { font-size: clamp(40px, 5vw, 68px); }
+.tool-header h1 { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.footer-brand { display: inline-flex; align-items: center; gap: 8px; }
+.admin-tool-cell { display: inline-flex; align-items: center; gap: 10px; }
+.admin-tool-cell .tool-icon { width: 34px; height: 34px; border-radius: 9px; }
+.admin-tool-cell .tool-icon img { width: 20px; height: 20px; }
+.admin-tool-preview { display: flex; align-items: center; gap: 12px; }
+.admin-tools-table { margin-top: 14px; }
+.setup-card { background: linear-gradient(160deg, #ffffff10, #ffffff06); }
+.intake-card { background: linear-gradient(160deg, #ffffff10, #ffffff06); }
+.builder-form { background: linear-gradient(160deg, #ffffff10, #ffffff06); }
+.trust-strip { background: linear-gradient(90deg, #ffffff10, #ffffff06); }

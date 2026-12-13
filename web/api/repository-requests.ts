@@ -14,6 +14,39 @@ import { supabaseBase, supabaseKey, supabaseRequest } from './_lib/supabase.ts'
 import { validateRepositoryRequest } from './_lib/validation.ts'
 
 const LIST_LIMIT = 50
+const TOOLS_LIMIT = 200
+
+/**
+ * Public list of admin-edited tool display data. Only the display fields
+ * below are returned; updated_by and any other column never leave the server.
+ * Before the migration is applied the table does not exist, so this returns
+ * an empty list instead of an error.
+ */
+async function listTools(response: APIResponse): Promise<void> {
+  if (!supabaseBase() || !supabaseKey()) {
+    reply(response, 503, { error: 'Tool display data is not available yet.' })
+    return
+  }
+  try {
+    const upstream = await supabaseRequest(
+      `/rest/v1/tool_overrides?select=name,image_url,description,command,hidden&order=name.asc&limit=${TOOLS_LIMIT}`,
+      { method: 'GET', timeout: 6000 },
+    )
+    if (upstream.status === 404) {
+      response.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300')
+      reply(response, 200, { tools: [] })
+      return
+    }
+    if (!upstream.ok) throw new Error(`Database read returned HTTP ${upstream.status}`)
+    const rows: unknown = await upstream.json()
+    if (!Array.isArray(rows)) throw new Error('Database returned an invalid tool list')
+    response.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=900')
+    reply(response, 200, { tools: rows })
+  } catch (error) {
+    logBackendFailure('Public tool list read failed', error)
+    reply(response, 503, { error: 'Tool display data could not be loaded right now.' })
+  }
+}
 
 /**
  * Public list of requested tools. Contact details, descriptions and anything a
@@ -43,6 +76,12 @@ async function listRequests(response: APIResponse): Promise<void> {
 
 export default async function handler(request: APIRequest, response: APIResponse): Promise<void> {
   if (request.method === 'GET') {
+    const url = new URL(request.url ?? '/', 'https://public.invalid')
+    const parts = url.pathname.split('/').filter(Boolean)
+    if (parts[parts.length - 1] === 'tools') {
+      await listTools(response)
+      return
+    }
     await listRequests(response)
     return
   }

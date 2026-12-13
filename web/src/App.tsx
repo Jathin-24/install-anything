@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import PublicIntake from './PublicIntake.tsx'
 import './App.css'
+import { LogoMark } from './Logo.tsx'
+import { ToolIcon } from './ToolIcon.tsx'
+import { installCommand } from './toolIcons.ts'
+import { fetchToolOverrides, type ToolOverride } from './lib/tools.ts'
 
 type Probe = { command: string[]; version_regex?: string }
 type OperatingSystem = 'linux' | 'darwin' | 'windows'
@@ -107,6 +111,7 @@ function App() {
   const [binary, setBinary] = useState('')
   const [methods, setMethods] = useState([{ manager: 'winget', packages: '' }])
   const [notice, setNotice] = useState('')
+  const [overrides, setOverrides] = useState<Map<string, ToolOverride>>(new Map())
 
   useEffect(() => {
     let active = true
@@ -147,6 +152,12 @@ function App() {
     }
   }, [])
 
+  useEffect(() => {
+    let active = true
+    void fetchToolOverrides().then((map) => { if (active) setOverrides(map) })
+    return () => { active = false }
+  }, [])
+
   const repositoryByPreset = useMemo(() => {
     const result = new Map<string, string>()
     for (const entry of catalog?.repositories ?? []) result.set(entry.preset, entry.repo)
@@ -155,7 +166,8 @@ function App() {
 
   const filteredPresets = useMemo(() => {
     const needle = query.trim().toLowerCase()
-    return [...presets]
+    return presets
+      .filter((preset) => !overrides.get(preset.name)?.hidden)
       .filter((preset) => {
         if (!needle) return true
         const repo = repositoryByPreset.get(preset.name) ?? ''
@@ -168,7 +180,7 @@ function App() {
         preset.methods.some((method) => operatingSystemsForMethod(method).includes(osFilter))
       ))
       .sort((a, b) => a.name.localeCompare(b.name))
-  }, [presets, query, repositoryByPreset, osFilter])
+  }, [presets, query, repositoryByPreset, osFilter, overrides])
 
   const workspace: Workspace = {
     schema: 1,
@@ -275,7 +287,7 @@ function App() {
       <div className="hero-shell">
       <header className="topbar">
         <a className="brand" href="#" aria-label="Install Anything home">
-          <span className="brand-mark">ia</span>
+          <LogoMark size={34} />
           <span>install anything</span>
         </a>
         <nav className="nav-tabs" aria-label="Main navigation">
@@ -297,6 +309,17 @@ function App() {
               <button className="button ghost" onClick={() => setActiveTab('discover')}>Explore the catalog <span aria-hidden="true">↓</span></button>
             </div>
             <p className="hero-platforms">Windows · macOS · Linux — one reviewed plan per OS</p>
+            <div className="hero-visual" aria-hidden="true">
+              <div className="hero-visual-head"><span className="dot" /> ia install — plan ready<span className="hero-visual-os">Your system</span></div>
+              {presets.slice(0, 3).map((preset) => (
+                <div className="hero-visual-row" key={preset.name}>
+                  <ToolIcon name={preset.name} imageUrl={overrides.get(preset.name)?.image_url} />
+                  <span>{preset.name}</span>
+                  <code>{overrides.get(preset.name)?.command ?? installCommand(preset.name, repositoryByPreset.get(preset.name))}</code>
+                </div>
+              ))}
+              <p className="hero-visual-foot">You see the exact commands first. Nothing runs until you say yes.</p>
+            </div>
           </div>
 
           <aside className="hero-install" aria-label="Install the ia CLI">
@@ -387,18 +410,18 @@ function App() {
               <div className="recipe-grid">
                 {filteredPresets.map((preset) => {
                   const repo = repositoryByPreset.get(preset.name)
-                  const command = repo ? `ia install gh:${repo}` : `ia install ${preset.name}`
+                  const command = overrides.get(preset.name)?.command ?? installCommand(preset.name, repo)
                   const supportedOperatingSystems = operatingSystems.filter((os) =>
                     preset.methods.some((method) => operatingSystemsForMethod(method).includes(os)),
                   )
                   return (
                     <article className="recipe-card" key={preset.name}>
                       <div className="card-top">
-                        <div className={`tool-icon icon-${preset.name.slice(0, 1)}`}>{preset.name.slice(0, 1).toUpperCase()}</div>
+                        <ToolIcon name={preset.name} imageUrl={overrides.get(preset.name)?.image_url} />
                         <div className="card-title"><h3><a href={`/tools/${preset.name}`}>{preset.name}</a></h3><span>{repo ? 'REVIEWED REPOSITORY' : 'BUILT-IN PRESET'}</span></div>
                         <button className="icon-button" onClick={() => addToWorkspace(preset)} aria-label={`Add ${preset.name} to workspace`} title="Add to workspace">＋</button>
                       </div>
-                      <p className="card-description">{preset.description}</p>
+                      <p className="card-description">{overrides.get(preset.name)?.description ?? preset.description}</p>
                       <div className="tag-row">{(preset.tags ?? []).slice(0, 3).map((tag) => <span className="tag" key={tag}>{tag}</span>)}</div>
                       {repo && <a className="repo-link" href={`https://github.com/${repo}`} target="_blank" rel="noreferrer">github.com/{repo}<span aria-hidden="true">↗</span></a>}
                       <div className="platform-summary">
@@ -461,7 +484,7 @@ function App() {
                       const preset = presets.find((item) => item.name === tool.name)
                       const repo = repositoryByPreset.get(tool.name)
                       return <div className="selected-tool" key={tool.name}>
-                        <div><strong>{preset?.name ?? tool.name}</strong><span>{repo ? `github.com/${repo}` : 'local preset'}</span></div>
+                        <ToolIcon name={tool.name} imageUrl={overrides.get(tool.name)?.image_url} /><div><strong>{preset?.name ?? tool.name}</strong><span>{repo ? `github.com/${repo}` : 'local preset'}</span></div>
                         <input className="version-input" aria-label={`Version for ${tool.name}`} placeholder="Latest" value={tool.version ?? ''} onChange={(event) => updateWorkspaceVersion(tool.name, event.target.value.trim())} />
                         <button className="remove-button" onClick={() => removeFromWorkspace(tool.name)} aria-label={`Remove ${tool.name}`}>×</button>
                       </div>
@@ -531,7 +554,7 @@ function App() {
       </main>
 
       <footer className="footer">
-        <a className="brand footer-brand" href="#"><span className="brand-mark">ia</span><span>install anything</span></a>
+        <a className="brand footer-brand" href="#"><LogoMark size={34} /><span>install anything</span></a>
         <span>Open source, reviewed by people. Installed with your approval.</span>
         <a href="/quickstart">Quickstart</a>
         <a href="/help">Install help</a>

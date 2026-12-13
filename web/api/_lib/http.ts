@@ -30,6 +30,26 @@ export function requirePost(request: APIRequest, response: APIResponse): boolean
   return false
 }
 
+export function readJsonBodySized(request: APIRequest, maxBytes: number): JsonBody {
+  const contentLength = Number(header(request.headers, 'content-length') || 0)
+  if (contentLength > maxBytes) return { ok: false, status: 413, error: 'Request is too large.' }
+  const contentType = header(request.headers, 'content-type').split(';', 1)[0]?.trim().toLowerCase()
+  if (contentType !== 'application/json') {
+    return { ok: false, status: 415, error: 'Send a JSON request.' }
+  }
+  let value = request.body
+  if (typeof value === 'string') {
+    try { value = JSON.parse(value) as unknown } catch { return { ok: false, status: 400, error: 'Request body is not valid JSON.' } }
+  }
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    return { ok: false, status: 400, error: 'Request body must be a JSON object.' }
+  }
+  try {
+    if (Buffer.byteLength(JSON.stringify(value), 'utf8') > maxBytes) return { ok: false, status: 413, error: 'Request is too large.' }
+  } catch { return { ok: false, status: 400, error: 'Request body is invalid.' } }
+  return { ok: true, value: value as Record<string, unknown> }
+}
+
 export function readJsonBody(request: APIRequest): JsonBody {
   const contentLength = Number(header(request.headers, 'content-length') || 0)
   if (contentLength > 8192) return { ok: false, status: 413, error: 'Request is too large.' }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import './App.css'
 import './pages.css'
+import { LogoMark } from './Logo.tsx'
 
 type PageProps = { children: React.ReactNode }
 
@@ -9,7 +10,7 @@ function PageShell({ children }: PageProps) {
     <div className="app-shell tool-page">
       <header className="topbar">
         <a className="brand" href="/" aria-label="Install Anything home">
-          <span className="brand-mark">ia</span>
+          <LogoMark size={34} />
           <span>install anything</span>
         </a>
         <nav className="nav-tabs" aria-label="Main navigation">
@@ -21,7 +22,7 @@ function PageShell({ children }: PageProps) {
       </header>
       <main>{children}</main>
       <footer className="footer">
-        <span className="footer-brand">ia · install anything</span>
+        <span className="footer-brand"><LogoMark size={22} /> install anything</span>
         <span className="footer-links"><a href="/help">Install help</a><a href="/requested">Requested tools</a><a href="/">Back to the catalog</a></span>
       </footer>
     </div>

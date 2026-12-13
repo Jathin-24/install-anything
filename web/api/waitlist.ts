@@ -12,7 +12,7 @@ import {
   requirePost,
   verifyTurnstile,
 } from './_lib/http.ts'
-import { sendEmail } from './_lib/email.ts'
+import { sendEmail, emailConfigured } from './_lib/email.ts'
 import { supabaseRequest } from './_lib/supabase.ts'
 import { isWaitlistToken } from './_lib/tokenPage.ts'
 import { validateWaitlist } from './_lib/validation.ts'
@@ -78,7 +78,7 @@ export default async function handler(request: APIRequest, response: APIResponse
   }
   // Check the mail settings first, so a row is never saved that cannot be confirmed.
   const origin = publicSiteOrigin()
-  if (!origin || !process.env.BREVO_API_KEY || !process.env.WAITLIST_FROM_EMAIL) {
+  if (!origin || !emailConfigured()) {
     reply(response, 503, { error: 'Confirmation email is not configured yet. Please try again later.' })
     return
   }

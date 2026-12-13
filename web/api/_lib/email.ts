@@ -1,6 +1,8 @@
-/** Shared email delivery for the launch message and the confirmation mail. */
+/** Shared email delivery for the launch message and the confirmation mail.
+ *  Provider order: Cloudflare Email Sending first (the site domain, sent from
+ *  the owner's own domain), then Brevo as a fallback. Both need the same
+ *  WAITLIST_FROM_* sender settings. */
 
-/** Accept "Name <address>" or a plain address and return the bare address. */
 export function senderAddress(value: string): string {
   const match = /<([^<>]+)>/.exec(value)
   return (match ? match[1] : value).trim()
@@ -19,15 +21,64 @@ export function escapeHtmlBody(value: string): string {
   return escapeHtml(value).replace(/\n/g, '<br>')
 }
 
-/**
- * Send one plain-text message through the Brevo email API.
- * Throws a short, non-secret error when delivery cannot be attempted.
- */
-export async function sendEmail(to: string, subject: string, text: string): Promise<void> {
-  const apiKey = process.env.BREVO_API_KEY
+export function emailConfigured(): boolean {
   const from = process.env.WAITLIST_FROM_EMAIL
-  const fromName = process.env.WAITLIST_FROM_NAME ?? 'Install Anything'
-  if (!apiKey || !from) throw new Error('Email delivery is not configured')
+  if (!from) return false
+  const cloudflareReady = Boolean(process.env.CLOUDFLARE_API_TOKEN && process.env.CLOUDFLARE_ACCOUNT_ID)
+  return cloudflareReady || Boolean(process.env.BREVO_API_KEY)
+}
+
+function providerDetail(payload: unknown): string {
+  if (payload === null || typeof payload !== 'object') return ''
+  const record = payload as { message?: unknown; errors?: unknown }
+  if (typeof record.message === 'string' && record.message) return `: ${record.message.slice(0, 120)}`
+  if (Array.isArray(record.errors) && record.errors.length) {
+    const first = record.errors[0] as { message?: unknown }
+    if (typeof first?.message === 'string' && first.message) return `: ${first.message.slice(0, 120)}`
+  }
+  return ''
+}
+
+async function sendViaCloudflare(to: string, subject: string, text: string, from: string, fromName: string): Promise<void> {
+  const token = process.env.CLOUDFLARE_API_TOKEN ?? ''
+  const account = process.env.CLOUDFLARE_ACCOUNT_ID ?? ''
+  const upstream = await fetch(
+    `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(account)}/email/sending/send`,
+    {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        from: `${fromName} <${from}>`,
+        to,
+        subject,
+        text,
+        html: `<div style="font-family:system-ui,sans-serif;line-height:1.6">${escapeHtmlBody(text)}</div>`,
+      }),
+      signal: AbortSignal.timeout(10000),
+    },
+  )
+  if (!upstream.ok) {
+    let detail = `Cloudflare email returned HTTP ${upstream.status}`
+    try {
+      detail += providerDetail(await upstream.json())
+    } catch {
+      // Keep the status-only message.
+    }
+    throw new Error(detail)
+  }
+  let payload: unknown = null
+  try {
+    payload = await upstream.json()
+  } catch {
+    payload = null
+  }
+  if (payload !== null && typeof payload === 'object' && (payload as { success?: unknown }).success === false) {
+    throw new Error(`Cloudflare email failed${providerDetail(payload)}`)
+  }
+}
+
+async function sendViaBrevo(to: string, subject: string, text: string, from: string, fromName: string): Promise<void> {
+  const apiKey = process.env.BREVO_API_KEY ?? ''
   const upstream = await fetch('https://api.brevo.com/v3/smtp/email', {
     method: 'POST',
     headers: {
@@ -36,7 +87,7 @@ export async function sendEmail(to: string, subject: string, text: string): Prom
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      sender: { email: senderAddress(from), name: fromName },
+      sender: { email: from, name: fromName },
       to: [{ email: to }],
       subject,
       textContent: text,
@@ -47,14 +98,41 @@ export async function sendEmail(to: string, subject: string, text: string): Prom
   if (!upstream.ok) {
     let detail = `Email provider returned HTTP ${upstream.status}`
     try {
-      const payload: unknown = await upstream.json()
-      const message = payload !== null && typeof payload === 'object'
-        ? (payload as { message?: unknown }).message
-        : null
-      if (typeof message === 'string' && message) detail = `${detail}: ${message.slice(0, 120)}`
+      detail += providerDetail(await upstream.json())
     } catch {
       // Keep the status-only message.
     }
     throw new Error(detail)
   }
+}
+
+/**
+ * Send one plain-text message. Cloudflare Email Sending is tried first;
+ * Brevo is the fallback when Cloudflare is not configured or fails.
+ * Throws a short, non-secret error when no provider can attempt delivery.
+ */
+export async function sendEmail(to: string, subject: string, text: string): Promise<void> {
+  const fromRaw = process.env.WAITLIST_FROM_EMAIL
+  const fromName = process.env.WAITLIST_FROM_NAME ?? 'Install Anything'
+  if (!fromRaw || !emailConfigured()) throw new Error('Email delivery is not configured')
+  const from = senderAddress(fromRaw)
+
+  const errors: string[] = []
+  if (process.env.CLOUDFLARE_API_TOKEN && process.env.CLOUDFLARE_ACCOUNT_ID) {
+    try {
+      await sendViaCloudflare(to, subject, text, from, fromName)
+      return
+    } catch (error) {
+      errors.push(error instanceof Error ? error.message : 'Cloudflare email failed')
+    }
+  }
+  if (process.env.BREVO_API_KEY) {
+    try {
+      await sendViaBrevo(to, subject, text, from, fromName)
+      return
+    } catch (error) {
+      errors.push(error instanceof Error ? error.message : 'Brevo email failed')
+    }
+  }
+  throw new Error(errors.join('; ') || 'Email delivery is not configured')
 }

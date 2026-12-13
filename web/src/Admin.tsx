@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import './admin.css'
+import { LogoMark } from './Logo.tsx'
+import { ToolIcon } from './ToolIcon.tsx'
+import { fetchToolOverrides, type ToolOverride } from './lib/tools.ts'
 
 type Entry = {
   id: string
@@ -71,6 +74,19 @@ function AdminConsole() {
   const [sending, setSending] = useState(false)
   const [summary, setSummary] = useState<SendSummary | null>(null)
   const [sendError, setSendError] = useState('')
+  const [toolName, setToolName] = useState('')
+  const [toolImage, setToolImage] = useState('')
+  const [toolImageName, setToolImageName] = useState('')
+  const [toolDescription, setToolDescription] = useState('')
+  const [toolCommand, setToolCommand] = useState('')
+  const [toolHidden, setToolHidden] = useState(false)
+  const [savingTool, setSavingTool] = useState(false)
+  const [toolError, setToolError] = useState('')
+  const [toolEdits, setToolEdits] = useState<ToolOverride[]>([])
+
+  const loadTools = useCallback(async () => {
+    try { setToolEdits([...(await fetchToolOverrides()).values()]) } catch { /* keep empty */ }
+  }, [])
 
   const signOut = useCallback(() => {
     sessionStorage.removeItem(tokenKey)
@@ -100,7 +116,7 @@ function AdminConsole() {
     let active = true
     void api<{ email: string }>('/api/admin/session', token)
       .then(() => {
-        if (active) void loadPage(token, 1)
+        if (active) { void loadPage(token, 1); void loadTools() }
       })
       .catch(() => {
         if (active) signOut()
@@ -108,7 +124,7 @@ function AdminConsole() {
     return () => {
       active = false
     }
-  }, [token, loadPage, signOut])
+  }, [token, loadPage, loadTools, signOut])
 
   async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -196,6 +212,41 @@ function AdminConsole() {
     }
   }
 
+  function onToolFile(file: File | null) {
+    if (!file) return
+    if (file.size > 900000) { setToolError('Image is too large. Use an image under 900 KB, or paste an https link.'); return }
+    const reader = new FileReader()
+    reader.onload = () => { setToolImage(String(reader.result ?? '')); setToolImageName(file.name); setToolError('') }
+    reader.onerror = () => setToolError('The image could not be read.')
+    reader.readAsDataURL(file)
+  }
+
+  async function saveTool(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setSavingTool(true); setToolError(''); setNotice('')
+    try {
+      const result = await api<{ saved: ToolOverride }>('/api/admin/tools', token, {
+        method: 'POST',
+        body: { name: toolName.trim().toLowerCase(), image_url: toolImage.trim() || null, description: toolDescription.trim() || null, command: toolCommand.trim() || null, hidden: toolHidden },
+      })
+      setNotice('Saved ' + result.saved.name + '. The website shows it now.')
+      await loadTools()
+    } catch (error) {
+      setToolError(error instanceof Error ? error.message : 'The tool could not be saved.')
+    } finally { setSavingTool(false) }
+  }
+
+  function editTool(row: ToolOverride) {
+    setToolName(row.name)
+    setToolImage(row.image_url ?? '')
+    setToolImageName(row.image_url?.startsWith('data:') ? 'Uploaded image' : '')
+    setToolDescription(row.description ?? '')
+    setToolCommand(row.command ?? '')
+    setToolHidden(row.hidden)
+    setToolError('')
+    document.getElementById('tool-editor')?.scrollIntoView({ behavior: 'smooth' })
+  }
+
   async function sendAnnouncement() {
     if (!confirmed) return
     setSending(true)
@@ -221,7 +272,7 @@ function AdminConsole() {
   if (!token) {
     return (
       <div className="admin-shell admin-signin">
-        <div className="admin-brand"><span className="brand-mark">ia</span><span>install anything · admin</span></div>
+        <div className="admin-brand"><LogoMark size={34} /><span>install anything · admin</span></div>
         <form className="admin-card" onSubmit={(event) => void signIn(event)}>
           <h1>Sign in</h1>
           <p>This console is invite-only. Accounts are created manually by the maintainer.</p>
@@ -238,7 +289,7 @@ function AdminConsole() {
   return (
     <div className="admin-shell">
       <header className="admin-topbar">
-        <div className="admin-brand"><span className="brand-mark">ia</span><span>install anything · admin</span></div>
+        <div className="admin-brand"><LogoMark size={34} /><span>install anything · admin</span></div>
         <div className="admin-topbar-actions">
           <button type="button" onClick={() => void exportCsv()}>Export CSV</button>
           <button type="button" disabled={testing} onClick={() => void sendTest()}>{testing ? 'Sending…' : 'Send test'}</button>
@@ -306,6 +357,33 @@ function AdminConsole() {
             <span>Page {pageNumber}</span>
             <button className="admin-button quiet" type="button" disabled={loading || !page?.hasMore} onClick={() => void loadPage(token, pageNumber + 1)}>Next →</button>
           </div>
+        </section>
+
+        <section className="admin-section" id="tool-editor">
+          <div className="admin-heading"><div><h2>Tools on the website</h2><p>Change one tool at a time. Upload an image file or paste an https image link. The install command is only words on the page; the real package IDs stay in the reviewed preset files and cannot be changed here.</p></div></div>
+          <form className="admin-card" onSubmit={(event) => void saveTool(event)}>
+            <label>Tool name<input required maxLength={40} value={toolName} onChange={(event) => setToolName(event.target.value.toLowerCase())} placeholder="node" /></label>
+            <label>Image file <span className="admin-meta">(PNG, JPG, GIF, WebP or SVG, under 900 KB)</span><input type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml" onChange={(event) => onToolFile(event.target.files?.[0] ?? null)} /></label>
+            {toolImageName && <p className="admin-meta">Image: {toolImageName}</p>}
+            <label>Image link <span className="admin-meta">(https://)</span><input maxLength={1400000} value={toolImage.startsWith('data:') ? '' : toolImage} onChange={(event) => { setToolImage(event.target.value); setToolImageName('') }} placeholder="https://example.com/logo.svg" /></label>
+            {toolImage && <div className="admin-tool-preview"><ToolIcon name={toolName || 'tool'} imageUrl={toolImage} large /><span className="admin-meta">Preview</span></div>}
+            <label>Description <span className="admin-meta">(shown on the card and the tool page)</span><textarea rows={3} maxLength={500} value={toolDescription} onChange={(event) => setToolDescription(event.target.value)} placeholder="One clear sentence about the tool." /></label>
+            <label>Install command <span className="admin-meta">(words shown on the page only)</span><input maxLength={300} value={toolCommand} onChange={(event) => setToolCommand(event.target.value)} placeholder="ia install node" /></label>
+            <label className="admin-consent"><input type="checkbox" checked={toolHidden} onChange={(event) => setToolHidden(event.target.checked)} /><span>Hide this tool from the catalog</span></label>
+            <button className="admin-button" type="submit" disabled={savingTool}>{savingTool ? 'Saving…' : 'Save tool'}</button>
+            {toolError && <p className="admin-error" role="alert">{toolError}</p>}
+          </form>
+          {toolEdits.length > 0 && (
+            <div className="admin-table-wrap admin-tools-table">
+              <table className="admin-table"><thead><tr><th>Tool</th><th>Image</th><th>Description</th><th>Command shown</th><th>Hidden</th><th /></tr></thead>
+              <tbody>{toolEdits.map((row) => (
+                <tr key={row.name}><td><span className="admin-tool-cell"><ToolIcon name={row.name} imageUrl={row.image_url} />{row.name}</span></td>
+                <td>{row.image_url ? (row.image_url.startsWith('data:') ? 'Uploaded file' : 'Link') : 'Default logo'}</td>
+                <td>{row.description ?? '—'}</td><td>{row.command ?? '—'}</td><td>{row.hidden ? 'yes' : 'no'}</td>
+                <td><button className="admin-button quiet" type="button" onClick={() => editTool(row)}>Edit</button></td></tr>
+              ))}</tbody></table>
+            </div>
+          )}
         </section>
 
         <section className="admin-section">

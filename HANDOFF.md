@@ -270,3 +270,44 @@ git push origin v0.1.2
   endpoint will fail the deploy with "No more than 12 Serverless Functions".
   Add a method to an existing function, or first merge the seven admin routes
   into one dynamic route (`web/api/admin/[action].ts`).
+
+## 9. Design and Cloudflare mail round (2026-12-13)
+
+Done and committed in this round; not yet deployed until the migration runs.
+
+- Admin routes merged into one function `web/api/admin/[action].ts`
+  (login, session, waitlist, export, remove, test, announce, tools).
+  The project now uses 6 functions, under the Hobby limit of 12.
+  The old seven admin files are deleted. `admin.test.mjs` now calls the
+  merged handler.
+- Fonts: self-hosted variable fonts (Figtree sans, Newsreader serif headings
+  weight 350, JetBrains Mono). Anthropic's own fonts are proprietary, so these
+  free look-alikes are used.
+- Logo: download arrow into a tray on a dark purple rounded square
+  (`web/src/Logo.tsx`, `web/public/favicon.svg`).
+- Tool logos: official Simple Icons (CC0) via jsDelivr for most tools;
+  jq, ripgrep and VS Code use clean letter tiles. An uploaded image wins.
+- Admin tool editor (`/admin` > "Tools on the website"): upload an image
+  file (PNG/JPG/GIF/WebP/SVG under 900 KB), or paste an https image link,
+  edit description and the displayed command, or hide a tool. Edits are in
+  the `tool_overrides` table. The displayed command is words only; real
+  package IDs stay in the reviewed preset files and cannot be changed in the
+  admin. Public list: `GET /api/repository-requests/tools`; it returns an
+  empty list until the migration is applied, so the site works before it.
+- Mail: Cloudflare Email Sending is tried first, Brevo is the fallback
+  (`web/api/_lib/email.ts`). Owner setup is still open (see below).
+
+Owner steps still open:
+
+1. Run `web/supabase/migrations/20260401000000_tool_overrides.sql` in the
+   Supabase SQL Editor. Exact behaviour until then: the public site shows
+   default logos and works; Admin > Tools save fails with 404 (table
+   missing).
+2. Cloudflare mail (optional, needs a domain on Cloudflare DNS):
+   Dashboard > Compute > Email Service > Email Sending > Onboard Domain
+   (adds SPF/DKIM/DMARC records). Sending to arbitrary addresses needs
+   Workers Paid. Then create an API token with Email Sending permission,
+   add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in Vercel, set
+   `WAITLIST_FROM_EMAIL` to an address on that domain, and redeploy.
+3. One real mail test: join > confirm mail > Admin send test > one real
+   send > second send shows zero claims.

@@ -1,15 +1,24 @@
+@import '@fontsource-variable/figtree';
+@import '@fontsource-variable/newsreader';
+@import '@fontsource-variable/jetbrains-mono';
+
 :root {
-  --ink: #f3f1ff;
-  --muted: #a8a3c8;
-  --line: #ffffff1f;
+  --ink: #f5f2ff;
+  --ink-soft: #d9d4f2;
+  --muted: #b3add6;
+  --faint: #8f88b8;
+  --line: #ffffff21;
+  --line-strong: #ffffff3a;
   --green: #a78bfa;
   --green-dark: #8b5cf6;
-  --bg: #0b0817;
+  --bg: #0a0716;
   --bg-soft: #120d26;
   --surface: #ffffff0a;
   --surface-strong: #ffffff14;
-  --sans: 'Segoe UI', Arial, sans-serif;
-  --mono: Consolas, 'Courier New', monospace;
+  --accent: #c4b5fd;
+  --sans: 'Figtree Variable', 'Segoe UI', Arial, sans-serif;
+  --serif: 'Newsreader Variable', Georgia, 'Times New Roman', serif;
+  --mono: 'JetBrains Mono Variable', Consolas, 'Courier New', monospace;
   font-family: var(--sans);
   color: var(--ink);
   background: var(--bg);
@@ -20,17 +29,114 @@
 }
 
 * { box-sizing: border-box; }
-html { min-width: 320px; scroll-behavior: smooth; overflow-x: clip; background: var(--bg); }
-body { min-width: 320px; min-height: 100vh; margin: 0; color: var(--ink); background: var(--bg); }
-button,
-input,
-textarea,
-select { font: inherit; }
-button:focus-visible,
-a:focus-visible,
-input:focus-visible,
-textarea:focus-visible,
-select:focus-visible { outline: 3px solid #a78bfa99; outline-offset: 2px; }
+
+html {
+  min-width: 320px;
+  scroll-behavior: smooth;
+  overflow-x: clip;
+  background: var(--bg);
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+  color: var(--ink);
+  background:
+    radial-gradient(1200px 600px at 50% -10%, #2a1760 0%, transparent 60%),
+    radial-gradient(900px 500px at 90% 30%, #1c1040 0%, transparent 55%),
+    var(--bg);
+}
+
+button, input, textarea, select { font: inherit; }
+
+button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
+  outline: 3px solid #a78bfa99;
+  outline-offset: 2px;
+}
+
 ::selection { color: #12102a; background: #c9b6ff; }
-input::placeholder,
-textarea::placeholder { color: #8b86a8; }
+
+input::placeholder, textarea::placeholder { color: #8b86a8; }
+
+/* Headings use the light serif, like the Anthropic look: large, thin, calm. */
+h1, h2, .serif-display {
+  font-family: var(--serif);
+  font-weight: 350;
+  letter-spacing: -0.01em;
+}
+
+.tool-icon {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: linear-gradient(145deg, #ffffff14, #ffffff06);
+  overflow: hidden;
+}
+
+.tool-icon img {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 6px #00000055);
+}
+
+.tool-icon-lg { width: 72px; height: 72px; border-radius: 18px; }
+.tool-icon-lg img { width: 44px; height: 44px; }
+
+.tool-icon-letters {
+  color: var(--accent);
+  font: 700 13px var(--mono);
+  letter-spacing: 0.02em;
+}
+
+.tool-icon-lg .tool-icon-letters { font-size: 20px; }
+
+.hero-visual {
+  margin-top: 26px;
+  padding: 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  background: #ffffff0a;
+  backdrop-filter: blur(6px);
+}
+
+.hero-visual-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.hero-visual-head .dot { width: 8px; height: 8px; border-radius: 50%; background: #86efac; box-shadow: 0 0 0 4px #86efac26; }
+.hero-visual-head .hero-visual-os { margin-left: auto; color: var(--muted); font: 650 10px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; }
+
+.hero-visual-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 2px;
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.hero-visual-row + .hero-visual-row { border-top: 1px solid #ffffff10; }
+.hero-visual-row .tool-icon { width: 34px; height: 34px; border-radius: 10px; }
+.hero-visual-row .tool-icon img { width: 20px; height: 20px; }
+.hero-visual-row code { margin-left: auto; color: var(--accent); font: 11px var(--mono); }
+
+.hero-visual-foot {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.6;
+}

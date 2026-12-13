@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import './App.css'
+import { LogoMark } from './Logo.tsx'
+import { ToolIcon } from './ToolIcon.tsx'
+import { installCommand } from './toolIcons.ts'
+import { fetchToolOverrides, type ToolOverride } from './lib/tools.ts'
 
 type OperatingSystem = 'linux' | 'darwin' | 'windows'
 type Method = { manager: string; packages: string[]; os?: OperatingSystem[]; cask?: boolean; notes?: string }
@@ -31,6 +35,7 @@ function ToolPage({ name }: { name: string }) {
   const [loading, setLoading] = useState(true)
   const [notice, setNotice] = useState('')
   const [os, setOs] = useState<OperatingSystem>(() => detectedOS())
+  const [overrides, setOverrides] = useState<Map<string, ToolOverride>>(new Map())
 
   useEffect(() => {
     let active = true
@@ -52,12 +57,20 @@ function ToolPage({ name }: { name: string }) {
     }
   }, [])
 
+  useEffect(() => {
+    let active = true
+    void fetchToolOverrides().then((map) => { if (active) setOverrides(map) })
+    return () => { active = false }
+  }, [])
+
   const preset = useMemo(() => presets.find((item) => item.name === name), [presets, name])
   const repo = useMemo(
     () => catalog?.repositories.find((entry) => entry.preset === name)?.repo ?? null,
     [catalog, name],
   )
-  const command = repo ? `ia install gh:${repo}` : `ia install ${name}`
+  const override = overrides.get(name)
+  const command = override?.command ?? installCommand(name, repo ?? undefined)
+  const description = override?.description ?? preset?.description
   const supported = useMemo(
     () => preset ? osOrder.filter((item) => preset.methods.some((method) => osForMethod(method).includes(item))) : [],
     [preset],
@@ -78,7 +91,7 @@ function ToolPage({ name }: { name: string }) {
     <div className="app-shell tool-page">
       <header className="topbar">
         <a className="brand" href="/" aria-label="Install Anything home">
-          <span className="brand-mark">ia</span>
+          <LogoMark size={34} />
           <span>install anything</span>
         </a>
         <nav className="nav-tabs" aria-label="Main navigation">
@@ -105,8 +118,8 @@ function ToolPage({ name }: { name: string }) {
           <>
             <header className="tool-header">
               <span className="eyebrow">REVIEWED RECIPE</span>
-              <h1>{preset.name}</h1>
-              <p>{preset.description}</p>
+              <h1><ToolIcon name={preset.name} imageUrl={override?.image_url} large /> {preset.name}</h1>
+              <p>{description}</p>
               <div className="tag-row">{(preset.tags ?? []).map((tag) => <span className="tag" key={tag}>{tag}</span>)}</div>
               {repo && <a className="repo-link" href={`https://github.com/${repo}`} target="_blank" rel="noreferrer">github.com/{repo} <span aria-hidden="true">↗</span></a>}
             </header>
@@ -158,7 +171,7 @@ function ToolPage({ name }: { name: string }) {
       </main>
 
       <footer className="footer">
-        <span className="footer-brand">ia · install anything</span>
+        <span className="footer-brand"><LogoMark size={22} /> install anything</span>
         <a href="/">Back to the catalog</a>
       </footer>
 

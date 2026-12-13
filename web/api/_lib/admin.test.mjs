@@ -1,14 +1,16 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import announce from '../admin/announce.ts'
-import exportCsv from '../admin/export.ts'
-import removeRow from '../admin/remove.ts'
-import testEmail from '../admin/test.ts'
 import confirm from '../confirm.ts'
 import unsubscribe from '../unsubscribe.ts'
-import login from '../admin/login.ts'
-import session from '../admin/session.ts'
-import waitlistAdmin from '../admin/waitlist.ts'
+import adminHandler from '../admin/[action].ts'
+
+const session = (req, res) => adminHandler({ ...req, url: '/api/admin/session' }, res)
+const login = (req, res) => adminHandler({ ...req, url: '/api/admin/login' }, res)
+const waitlistAdmin = (req, res) => adminHandler(req, res)
+const exportCsv = (req, res) => adminHandler({ ...req, url: '/api/admin/export' }, res)
+const removeRow = (req, res) => adminHandler({ ...req, url: '/api/admin/remove' }, res)
+const testEmail = (req, res) => adminHandler({ ...req, url: '/api/admin/test' }, res)
+const announce = (req, res) => adminHandler({ ...req, url: '/api/admin/announce' }, res)
 
 const adminEmail = 'owner@example.org'
 
