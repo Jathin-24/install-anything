@@ -138,6 +138,19 @@ func TestDryRunChangesNothing(t *testing.T) {
 	if entries, _ := a.store().List(); len(entries) != 0 {
 		t.Fatal("dry run recorded state")
 	}
+
+	// A tool that is already present is a skipped plan, not a dry run.
+	a2, h2, _, _ := newHostApp(t, "")
+	h2.bins["git"] = "git version 2.40.0"
+	if code := run(a2, "install", "--dry-run", "git"); code != 0 {
+		t.Fatalf("exit %d", code)
+	}
+	if len(h2.ran) != 0 {
+		t.Fatalf("dry run ran %v", h2.ran)
+	}
+	if entries, _ := a2.store().List(); len(entries) != 0 {
+		t.Fatal("dry run of an installed tool recorded state")
+	}
 }
 
 func TestDecliningRunsNothing(t *testing.T) {

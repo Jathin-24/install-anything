@@ -47,9 +47,13 @@ func cmdInstall(ctx context.Context, a *App, args []string) error {
 			return err
 		}
 		if outcome == executor.OutcomeSkipped {
-			// The tool is already on the machine. Take it under ia's management
-			// so that `ia list`, `ia upgrade` and `ia uninstall` work on it.
-			a.record(p, a.detect(ctx, p).Version, plan.Manager)
+			// The tool is already on the machine and the user asked to install
+			// it: take it under ia's management, so that `ia list`,
+			// `ia upgrade` and `ia uninstall` work on it. A dry run changes
+			// nothing, so it never writes state.
+			if !f.dry {
+				a.record(p, a.detect(ctx, p).Version, plan.Manager)
+			}
 			continue
 		}
 		if outcome != executor.OutcomeDone {

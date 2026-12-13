@@ -96,7 +96,7 @@ headers, including a content security policy.
 | Waitlist | Double opt-in, confirm and unsubscribe token pages, unsubscribe footer, `status`/`attempts` tracking, 300-a-day guard. |
 | Admin console | Sign-in, confirmed chip, pagination, sent-today count, CSV export, row removal, test send, launch send. |
 | CLI | `ia setup`, `ia doctor --json`, `ia completion bash|zsh|fish|powershell`, `ia list`, `ia upgrade --all`, `ia upgrade --self`. |
-| Install state bug | `ia install <tool>` on a machine that already has the tool used to print "already installed" and record nothing. Fixed: it records the tool with the method that would have installed it. Verified here: `ia list` shows `git 2.56.0 winget`. |
+| Install state bug | `ia install <tool>` on a machine that already has the tool used to print "already installed" and record nothing. Fixed: it records the tool with the method that would have installed it, but a dry run still changes nothing. Verified here: `ia list` shows `git 2.56.0 winget`; `ia install git --dry-run` leaves the list empty. |
 | Contrast | Every text pair on the site reaches at least 4.5:1 (checked 13 pairs, lowest 5.47:1). |
 | npm audit | `npm audit --omit=dev` reports 0 vulnerabilities. |
 | CI macOS job | Read the cause of the "missing LC_UUID" crash: Go 1.22 does not emit `LC_UUID`, macOS 26 refuses the binary. Workflows now use Go 1.25. |
