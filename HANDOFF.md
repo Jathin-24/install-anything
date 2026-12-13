@@ -367,3 +367,9 @@ Owner steps still open:
   Brevo docs say IP whitelist is not required for server/CLI calls, only for
   the browser playground - if it recurs, authorize the IP from the Brevo
   email once. Sender stays hello@install-anything.aquaries.dev.
+- 2026-12-13 test after owner said sender+key done: live log at 14:23:45
+  shows Brevo `401 Key not found`, then Cloudflare recipient_plan_restricted
+  for the new test address (expected on free plan). So the new Brevo key is
+  NOT live in Vercel yet, or the old key was edited in place. Vercel env list
+  still shows BREVO_API_KEY created 4h ago. Owner must replace the value in
+  Vercel with a freshly created key, then redeploy and retest.
