@@ -28,20 +28,29 @@ This note is for the next AI/developer continuing the work. Do not copy secrets 
 - `PUBLIC_SITE_ORIGIN` was set to a different origin, so every waitlist post returned 403. It is now exactly
   `https://install-anything.vercel.app`. The next missing item is the Brevo key: a post now stops at
   "Confirmation email is not configured yet" (503) before it saves a row, which is the intended guard.
-- Release **v0.1.0** is published from tag `v0.1.0` at commit `183924c`. Assets: `ia_linux_amd64`,
+- Release **v0.1.1** is the latest release, from tag `v0.1.1` at commit `01e6dfe`. Assets: `ia_linux_amd64`,
   `ia_linux_arm64`, `ia_darwin_amd64`, `ia_darwin_arm64`, `ia_windows_amd64.exe`, `ia_windows_arm64.exe`,
   `install.sh`, `install.ps1`, `checksums.txt`.
-- The released Windows binary was downloaded and run here: checksum matched, `ia version` printed
-  `ia 0.1.0 (commit 183924c, windows/amd64)`, `ia doctor --json` returned a report, and
-  `ia upgrade --self` said "ia is up to date". The live installer and self-upgrade work.
+- Both macOS binaries in v0.1.1 contain the `LC_UUID` load command, so macOS 26 runs them. The v0.1.0 macOS
+  binaries had no `LC_UUID` (built with Go 1.22) and macOS 26 can refuse them. The workflows now use Go 1.25.
+- The released Windows binary was downloaded and run here: `ia version` printed
+  `ia 0.1.1 (commit 01e6dfe, windows/amd64)`. v0.1.0 was also checked: checksum matched, `ia doctor --json`
+  returned a report, and `ia upgrade --self` said "ia is up to date". The installer and self-upgrade work.
+- Fixed in v0.1.1: `ia install <tool>` on a machine that already has the tool printed "already installed" and
+  never recorded it, so `ia list` stayed empty and `ia upgrade`/`ia uninstall` ignored it. It is recorded now, with
+  the method that would have installed it.
+- Known failing check: the `e2e-distros` job fails on all six images with "jq still installed" after
+  `ia uninstall jq`, although the package manager log shows the removal. This failed the same way before v0.1.1 and
+  has never passed on `main`. It needs a machine with Docker to debug. The same removal passes in `smoke-linux`.
 - The production Supabase project has every column and RPC from all three migrations (`confirm_token`,
   `confirmed_at`, `unsubscribe_token`, `unsubscribed_at`, `claim_waitlist_announcement`,
   `finish_waitlist_announcement`, `consume_public_rate_limit`). Checked by reading the project schema.
 - Vercel production variables already set: `VITE_SITE_URL`, `VITE_TURNSTILE_SITE_KEY`, `PUBLIC_SITE_ORIGIN`,
   `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `TURNSTILE_SECRET_KEY`, `RATE_LIMIT_SECRET`,
-  `IA_TELEMETRY_ENDPOINT`, and now `WAITLIST_FROM_NAME`.
-- Still missing in Vercel: `SUPABASE_ANON_KEY`, `ADMIN_EMAILS`, `BREVO_API_KEY`, `WAITLIST_FROM_EMAIL`.
-  Without them the admin console cannot sign in and the waitlist cannot send the confirmation mail.
+  `IA_TELEMETRY_ENDPOINT`, `WAITLIST_FROM_NAME`, `ADMIN_EMAILS`, `WAITLIST_FROM_EMAIL`.
+- Still missing in Vercel: `SUPABASE_ANON_KEY` and `BREVO_API_KEY`. Without them the admin console cannot sign in
+  and the waitlist cannot send the confirmation mail. A waitlist post now stops at "Confirmation email is not
+  configured yet" before it saves a row, which is the intended guard.
 - Generated files `web/public/data/presets.json` and `catalog.json` are tracked with `git add -f`, so a Vercel build
   of `web/` alone still has the catalog.
 - No release signing (cosign or minisign) yet. Checksums are published, but not signed.
@@ -88,9 +97,10 @@ Server code layout:
 ## Remaining work before launch
 
 1. **Move `main` to the feature branch** so Vercel builds the new site. Confirm this first; it publishes the site.
-2. **Add the four Vercel values:** `SUPABASE_ANON_KEY` (public key from Supabase, Settings → API),
-   `ADMIN_EMAILS` (the admin address), `BREVO_API_KEY` (create a key with Transactional email → All, not
-   "Restricted" with no permissions), `WAITLIST_FROM_EMAIL` (a sender verified in Brevo). Redeploy after they are set.
+2. **Add the two keys:** `SUPABASE_ANON_KEY` (public key from Supabase, Settings → API) and `BREVO_API_KEY` (create
+   a key with Transactional email → All, not "Restricted" with no permissions). `ADMIN_EMAILS`
+   (`23jr1a05a4@gmail.com`), `WAITLIST_FROM_EMAIL` (same address) and `WAITLIST_FROM_NAME` are already set.
+   Redeploy after the keys are set: `cd web && vercel --prod --yes`.
 3. **Create the admin user** in Supabase Auth, turn public signup off, and use the same address in `ADMIN_EMAILS`.
 4. **One real test:** join the waitlist, open the confirmation mail, check the row in `/admin`, press **Send test**,
    send one real message, press send again and confirm zero claims. Remove the test rows.
