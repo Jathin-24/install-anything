@@ -35,7 +35,9 @@ if (!site) {
     `<script type="application/ld+json">${JSON.stringify(schema)}</script>`,
   )
   await writeFile(resolve(dist, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${origin}/sitemap.xml\n`)
-  await writeFile(resolve(dist, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${origin}/</loc></url>\n  <url><loc>${origin}/privacy.html</loc></url>\n</urlset>\n`)
+  const pages = ['/', '/quickstart', '/help', '/requested', '/privacy.html']
+  const urls = pages.map((page) => `  <url><loc>${origin}${page}</loc></url>\n`).join('')
+  await writeFile(resolve(dist, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}</urlset>\n`)
 }
 
 await writeFile(resolve(dist, 'index.html'), html)

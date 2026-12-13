@@ -1,0 +1,111 @@
+/* Styles for the quickstart, requested-tools and help pages. */
+
+.doc-steps {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin: 22px 0 26px;
+}
+
+.doc-steps .setup-command { flex-wrap: wrap; }
+.doc-steps .setup-command code { overflow-wrap: anywhere; white-space: pre-wrap; }
+
+.doc-note {
+  max-width: 760px;
+  margin-top: 10px;
+  color: #a8a3c8;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.doc-note code {
+  padding: 2px 6px;
+  border-radius: 6px;
+  color: #e6e1ff;
+  background: #ffffff10;
+  font: 12px var(--mono);
+}
+
+.doc-note a { color: #c4b5fd; }
+
+.copy-note {
+  flex-basis: 100%;
+  color: #86efac;
+  font-size: 11px;
+}
+
+.doc-error {
+  max-width: 640px;
+  margin: 0 0 20px;
+  padding: 14px 16px;
+  border: 1px solid #f8717155;
+  border-radius: 10px;
+  color: #fca5a5;
+  background: #f8717114;
+  font-size: 13px;
+}
+
+.doc-error a { color: #fecaca; }
+
+.tool-page .footer a { color: #c4b5fd; text-decoration: none; }
+.tool-page .footer a:hover { color: #fff; }
+.footer-links { display: inline-flex; flex-wrap: wrap; gap: 14px; }
+
+.request-list {
+  margin: 8px 0 26px;
+  padding: 0;
+  list-style: none;
+  border: 1px solid #ffffff1f;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.request-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 18px;
+  background: #ffffff06;
+}
+
+.request-list li + li { border-top: 1px solid #ffffff14; }
+
+.request-name {
+  display: block;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.request-name:hover { color: #c4b5fd; }
+
+.request-repo {
+  display: block;
+  margin-top: 3px;
+  color: #a8a3c8;
+  font: 11px var(--mono);
+}
+
+.request-status {
+  padding: 5px 10px;
+  border-radius: 999px;
+  color: #ddd6fe;
+  background: #a78bfa26;
+  font-size: 11px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.request-status.status-accepted { color: #86efac; background: #22c55e22; }
+.request-status.status-reviewing { color: #fde68a; background: #f59e0b22; }
+.request-status.status-declined { color: #fca5a5; background: #f8717122; }
+
+@media (max-width: 880px) {
+  .doc-steps { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 620px) {
+  .request-list li { align-items: flex-start; flex-direction: column; gap: 8px; }
+}

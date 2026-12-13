@@ -533,6 +533,9 @@ function App() {
       <footer className="footer">
         <a className="brand footer-brand" href="#"><span className="brand-mark">ia</span><span>install anything</span></a>
         <span>Open source, reviewed by people. Installed with your approval.</span>
+        <a href="/quickstart">Quickstart</a>
+        <a href="/help">Install help</a>
+        <a href="/requested">Requested tools</a>
         <a href="/privacy.html">Privacy</a>
         <a href="https://github.com/Jathin-24/install-anything" target="_blank" rel="noreferrer">Contribute on GitHub ↗</a>
       </footer>

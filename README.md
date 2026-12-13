@@ -85,7 +85,9 @@ and `examples/presets/bat.json`. Check one with `ia presets validate my.json`.
 
 The community website at `web/` lets people browse reviewed recipes, create project workspaces, draft data-only
 local presets, join a launch waitlist, and request a repository recipe. Every reviewed tool also has its own page
-at `/tools/<name>`, and a workspace can be shared as `/?tools=node,git`.
+at `/tools/<name>`, and a workspace can be shared as `/?tools=node,git`. A quickstart at `/quickstart`
+shows the install steps for each system, `/help` covers common install failures, and `/requested` lists the
+tools people asked for and their review status.
 The waitlist uses double opt-in: a visitor confirms the address by email, and every launch message has a
 one-click unsubscribe link. The owner console at `/admin` reads the list, exports a CSV, removes a row, checks the
 daily send count, and sends a test message. Public forms do not create accounts or

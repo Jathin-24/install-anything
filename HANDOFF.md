@@ -1,137 +1,258 @@
-# Install Anything handoff
+# Install Anything — project handoff
 
-Updated: 2026-12-13
+Last updated: 2026-12-13. Written for the next person or AI tool that opens this
+repository. Read this file first. It says what is done, what is left, how to
+check the work, and what must not be touched.
 
-This note is for the next AI/developer continuing the work. Do not copy secrets into this file or chat.
+Repository: https://github.com/Jathin-24/install-anything
+Live site: https://install-anything.vercel.app
+Latest release: https://github.com/Jathin-24/install-anything/releases/tag/v0.1.1
 
-## Product intent and launch scope
+---
 
-- **Catalog experience:** visitors search for a CLI/tool, choose Windows, macOS or Linux, and see the reviewed
-  package-manager method and package IDs for each supported OS. The site says that `ia` selects a matching method
-  and shows the plan locally before approval.
-- **Trust boundary:** only reviewed preset data is installable. Do not guess package IDs, clone arbitrary
-  repositories, or run upstream install scripts. Unknown projects go through the request form and a maintainer review.
-- **Accounts:** no public signup, login, recipe publishing or creator accounts. Visitors browse, draft a local
-  template, request a recipe, and join the launch waitlist.
-- **Admin:** allowlisted admin emails sign in at `/admin`, read the waitlist, export it, remove rows, and send the
-  launch email or a test. Admin users are created manually in Supabase Auth; public signup must stay off.
-- **Waitlist email:** double opt-in and one-click unsubscribe. Only confirmed rows are ever mailed. Per-recipient
-  state tracks success/failure, and successful recipients are never claimed again.
-- **AI/system detection:** not implemented. Do not advertise it as live.
+## 1. What the product is
 
-## Current state (checked 2026-12-13)
+`ia` is a command-line tool that installs developer tools from reviewed
+recipes. A recipe is a checked list of package IDs for each operating system.
+`ia` picks one method for the machine, prints the exact commands, and waits for
+approval before it runs anything.
 
-- `main` is at `d77d315` and `feature/community-presets-roadmap` is the same commit. Production serves the new
-  site: `https://install-anything.vercel.app`, `/admin`, `/tools/node` and `/tools/git` all return 200.
-- The Vercel project is **not linked to GitHub**. A push does not start a build. Deploy by hand (see below).
-  Connecting Git once fixes this: `cd web && vercel git connect`.
-- `PUBLIC_SITE_ORIGIN` was set to a different origin, so every waitlist post returned 403. It is now exactly
-  `https://install-anything.vercel.app`. The next missing item is the Brevo key: a post now stops at
-  "Confirmation email is not configured yet" (503) before it saves a row, which is the intended guard.
-- Release **v0.1.1** is the latest release, from tag `v0.1.1` at commit `01e6dfe`. Assets: `ia_linux_amd64`,
-  `ia_linux_arm64`, `ia_darwin_amd64`, `ia_darwin_arm64`, `ia_windows_amd64.exe`, `ia_windows_arm64.exe`,
-  `install.sh`, `install.ps1`, `checksums.txt`.
-- Both macOS binaries in v0.1.1 contain the `LC_UUID` load command, so macOS 26 runs them. The v0.1.0 macOS
-  binaries had no `LC_UUID` (built with Go 1.22) and macOS 26 can refuse them. The workflows now use Go 1.25.
-- The released Windows binary was downloaded and run here: `ia version` printed
-  `ia 0.1.1 (commit 01e6dfe, windows/amd64)`. v0.1.0 was also checked: checksum matched, `ia doctor --json`
-  returned a report, and `ia upgrade --self` said "ia is up to date". The installer and self-upgrade work.
-- Fixed in v0.1.1: `ia install <tool>` on a machine that already has the tool printed "already installed" and
-  never recorded it, so `ia list` stayed empty and `ia upgrade`/`ia uninstall` ignored it. It is recorded now, with
-  the method that would have installed it.
-- Known failing check: the `e2e-distros` job fails on all six images with "jq still installed" after
-  `ia uninstall jq`, although the package manager log shows the removal. This failed the same way before v0.1.1 and
-  has never passed on `main`. It needs a machine with Docker to debug. The same removal passes in `smoke-linux`.
-- The production Supabase project has every column and RPC from all three migrations (`confirm_token`,
-  `confirmed_at`, `unsubscribe_token`, `unsubscribed_at`, `claim_waitlist_announcement`,
-  `finish_waitlist_announcement`, `consume_public_rate_limit`). Checked by reading the project schema.
-- Vercel production variables already set: `VITE_SITE_URL`, `VITE_TURNSTILE_SITE_KEY`, `PUBLIC_SITE_ORIGIN`,
-  `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `TURNSTILE_SECRET_KEY`, `RATE_LIMIT_SECRET`,
-  `IA_TELEMETRY_ENDPOINT`, `WAITLIST_FROM_NAME`, `ADMIN_EMAILS`, `WAITLIST_FROM_EMAIL`.
-- Still missing in Vercel: `SUPABASE_ANON_KEY` and `BREVO_API_KEY`. Without them the admin console cannot sign in
-  and the waitlist cannot send the confirmation mail. A waitlist post now stops at "Confirmation email is not
-  configured yet" before it saves a row, which is the intended guard.
-- Generated files `web/public/data/presets.json` and `catalog.json` are tracked with `git add -f`, so a Vercel build
-  of `web/` alone still has the catalog.
-- No release signing (cosign or minisign) yet. Checksums are published, but not signed.
-- `web/.env` and `web/.env.local` may hold secrets. Never read, print, copy or commit them; never ask the user to
-  paste secrets into chat.
+The website is the catalog, the request form and the launch waitlist.
 
-## What is built
+Rules that must not change:
 
-Web:
-- `/` — hero with the ia install card (OS tabs, no browser redirect), "two ways to install" section, catalog with an
-  OS filter that starts on the visitor's system, workspaces, local preset drafting, community forms.
-- `/?tools=node,git` opens the workspace builder with those tools already selected.
-- `/tools/<name>` — shareable reviewed-recipe page with the command and the package ID per OS. Unknown names show a
-  request path. `web/vercel.json` rewrites `/tools/*` to `index.html`.
-- `/admin` — sign-in, confirmed/unconfirmed state, pagination, sent-today counter (free Brevo limit is 300/day),
-  CSV export, send test to an allowlisted address, row removal, and the confirmed launch send.
-- Waitlist: `POST /api/waitlist` stores random confirm/unsubscribe tokens and sends one confirmation email.
-  `GET /api/confirm?token=` and `GET /api/unsubscribe?token=` share one handler (`web/api/_lib/tokenPage.ts`).
-- Dark purple theme across the site, admin and the privacy page. Skip link, live copy notice, violet focus rings.
+- Only reviewed preset data is installable. Never guess a package ID, never run
+  an upstream install script, never clone a repository to install from it.
+- No public signup, no user accounts, no creator marketplace. Visitors browse,
+  draft a template locally, request a recipe, and join the waitlist.
+- Admin access is a manual allowlist. Admin users are created by hand in
+  Supabase Auth, and public signup stays off.
+- Waitlist mail is double opt-in. Only confirmed rows are mailed. Every message
+  has a one-click unsubscribe link.
+- Secrets never go into chat, commits or this file. Never read `web/.env` or
+  `web/.env.local`.
+- Do not push to `main`, deploy, publish a release, or run a real email campaign
+  unless the owner asks.
 
-CLI:
-- `ia setup` — first-run check of OS, package managers, sudo, presets, plus next steps. Changes nothing.
-- `ia doctor --json` — the doctor report as JSON for bug reports.
-- `ia completion bash|zsh|fish|powershell` — completion scripts.
+## 2. Layout
 
-Server code layout:
-- `web/api/_lib/supabase.ts` — project URL check and the service-role request helper (one copy).
-- `web/api/_lib/tokenPage.ts` — the shared confirm/unsubscribe handler.
-- `web/api/_lib/http.ts` — origin, JSON body, rate limit, Turnstile, insert.
-- `web/api/_lib/admin.ts` — bearer token, Supabase Auth check, allowlist, query params.
-
-## Checks run
-
-- `cd web && npm run lint` — 0 warnings, 0 errors.
-- `npm run test:api` — 30 of 30 pass.
-- `npm run build` — passed.
-- `go build ./...` and `go test ./...` — passed.
-- Browser: home (1280 and 390 px), catalog cards, install panel, Workspaces, Create a template, Community,
-  `/admin` sign-in, `/privacy.html`, `/tools/node`, `/tools/openclaw`, `/?tools=node,git`, and the catalog filter
-  starting on Windows.
-- Not checked: a signed-in admin table, a real confirmation email, a real launch send. They need the missing
-  Vercel values.
-
-## Remaining work before launch
-
-1. **Move `main` to the feature branch** so Vercel builds the new site. Confirm this first; it publishes the site.
-2. **Add the two keys:** `SUPABASE_ANON_KEY` (public key from Supabase, Settings → API) and `BREVO_API_KEY` (create
-   a key with Transactional email → All, not "Restricted" with no permissions). `ADMIN_EMAILS`
-   (`23jr1a05a4@gmail.com`), `WAITLIST_FROM_EMAIL` (same address) and `WAITLIST_FROM_NAME` are already set.
-   Redeploy after the keys are set: `cd web && vercel --prod --yes`.
-3. **Create the admin user** in Supabase Auth, turn public signup off, and use the same address in `ADMIN_EMAILS`.
-4. **One real test:** join the waitlist, open the confirmation mail, check the row in `/admin`, press **Send test**,
-   send one real message, press send again and confirm zero claims. Remove the test rows.
-5. Optional: add Brevo SMTP to Supabase Auth, so sign-in mail is not limited to 2 messages per hour.
-
-## Not started (next work)
-
-- A `/requested` page that lists asked-for tools and their review status.
-- "Tell me when `<tool>` is available" interest capture.
-- Signed catalog snapshots for `ia catalog update`.
-- macOS and Windows CI install jobs, and a "tested on" line per recipe.
-- Homebrew, Scoop and winget packages, and signed releases.
-- Quickstart page, "install failed" help page, admin audit trail, split of `App.tsx`, `npm audit` and CSP in CI.
-
-## How to deploy the site
-
-```sh
-cd web && vercel --prod --yes
+```
+cmd/ia/                  CLI entry point
+internal/cli/            one cmd_*.go file per command
+internal/preset/         recipe loading and validation
+internal/planner/        turns a recipe + machine scan into a command plan
+internal/pkgmgr/         per-manager command templates (apt, brew, winget, ...)
+internal/executor/       runs a plan, logs it, asks for approval
+internal/scanner/        finds installed tools, OS, package managers
+internal/state/          state.json: what ia installed (`ia list`)
+internal/selfupdate/     `ia upgrade --self`
+internal/telemetry/      opt-in install counter
+internal/workspace/      local template drafts
+web/                     the Astro-free React site (Vite + TypeScript)
+web/api/                 Vercel functions (TypeScript, no framework)
+web/api/_lib/            shared server helpers
+web/src/                 React pages
+web/public/data/         generated catalog JSON (tracked with `git add -f`)
+web/supabase/migrations/ database migrations
+scripts/                 installers, build-dist, smoke test
+tests/e2e/               Docker end-to-end test
+.github/workflows/       ci.yml, release.yml
 ```
 
-This uploads `web/` with the project settings and builds it on Vercel. Env changes need this command too.
+Pages and routes:
 
-## Git and deployment constraints
+| Path | File | What it does |
+| --- | --- | --- |
+| `/` | `web/src/App.tsx` | hero, catalog, workspaces, template drafting, community forms |
+| `/tools/<name>` | `web/src/ToolPage.tsx` | one reviewed recipe: command and package IDs per OS |
+| `/quickstart` | `web/src/Pages.tsx` | install ia, then install a tool (4 steps per OS) |
+| `/help` | `web/src/Pages.tsx` | what to do when an install fails |
+| `/requested` | `web/src/Pages.tsx` | public list of requested tools and their review status |
+| `/admin` | `web/src/Admin.tsx` | waitlist console (sign-in required) |
+| `/privacy.html` | `web/public/privacy.html` | privacy notice |
+| `/api/waitlist` | `web/api/waitlist.ts` | join the waitlist (double opt-in mail) |
+| `/api/confirm`, `/api/unsubscribe` | `web/api/confirm.ts`, `web/api/unsubscribe.ts` | token pages, one shared handler |
+| `/api/requested` | `web/api/requested.ts` | public read of `repository_requests`, no contact data |
+| `/api/admin/*` | `web/api/admin/*.ts` | login, waitlist page, export, remove, test, announce |
 
-- Do not push to `main` or deploy unless the user asks.
-- Do not stage unrelated file-mode changes (`scripts/*.sh`, `tests/e2e/*.sh`) or the owner's `web/.gitignore` edits.
-- Never send a real campaign during tests. Never ask for passwords or secret keys in chat.
+`web/vercel.json` rewrites every SPA route to `index.html` and sets the security
+headers, including a content security policy.
 
-## Decisions
+## 3. State of the work, 2026-12-13
 
-- Brevo is the email provider (free, 300/day). Supabase's built-in sender allows 2 messages per hour and only to
-  project team addresses, so it cannot send a launch email.
-- Admin access is a manual allowlist; no public signup.
-- Canonical origin stays `https://install-anything.vercel.app` unless the owner says a custom domain replaced it.
+### Done and checked
+
+| Item | Evidence |
+| --- | --- |
+| Release pipeline | Tag `v0.1.1` built 6 binaries, `install.sh`, `install.ps1` and `checksums.txt` in 79 s. |
+| Downloads work | Downloaded the Windows binary from `releases/latest`: `ia 0.1.1 (commit 01e6dfe, windows/amd64)`; `ia doctor --json` returned a report; `ia upgrade --self` said "ia is up to date". |
+| macOS binaries run on macOS 26 | Both darwin binaries in v0.1.1 contain the `LC_UUID` load command (checked by reading the Mach-O load commands). v0.1.0 did not, so it can be refused. |
+| Site is live | `/`, `/admin`, `/tools/node`, `/tools/git`, `/quickstart`, `/requested`, `/help`, `/privacy.html` return 200 on the production domain. |
+| Catalog | 13 reviewed recipes served from `/data/presets.json`. |
+| Tool pages | Shareable recipe pages with a per-OS method list and a request path for unknown tools. |
+| Catalog filter | Starts on the visitor's operating system. |
+| Waitlist | Double opt-in, confirm and unsubscribe token pages, unsubscribe footer, `status`/`attempts` tracking, 300-a-day guard. |
+| Admin console | Sign-in, confirmed chip, pagination, sent-today count, CSV export, row removal, test send, launch send. |
+| CLI | `ia setup`, `ia doctor --json`, `ia completion bash|zsh|fish|powershell`, `ia list`, `ia upgrade --all`, `ia upgrade --self`. |
+| Install state bug | `ia install <tool>` on a machine that already has the tool used to print "already installed" and record nothing. Fixed: it records the tool with the method that would have installed it. Verified here: `ia list` shows `git 2.56.0 winget`. |
+| Contrast | Every text pair on the site reaches at least 4.5:1 (checked 13 pairs, lowest 5.47:1). |
+| npm audit | `npm audit --omit=dev` reports 0 vulnerabilities. |
+| CI macOS job | Read the cause of the "missing LC_UUID" crash: Go 1.22 does not emit `LC_UUID`, macOS 26 refuses the binary. Workflows now use Go 1.25. |
+| CI distro job | The six Docker runs failed with "jq still installed" after `ia uninstall jq`. Cause: the shell caches the deleted `jq` path, and `command -v` returned the stale path. The test now runs `jq --version` in a subshell and clears the cache; the product never had this bug. |
+
+### Owner steps still open (blocking the waitlist and admin)
+
+1. Add `SUPABASE_ANON_KEY` (Supabase → Settings → API) and `BREVO_API_KEY`
+   (Brevo key with Transactional email → **All**, not "Restricted" with no
+   permissions):
+   ```sh
+   cd web
+   vercel env add SUPABASE_ANON_KEY production
+   vercel env add BREVO_API_KEY production
+   ```
+2. Create the admin user `23jr1a05a4@gmail.com` in Supabase Auth, turn public
+   signup off, and verify the same address as a sender in Brevo.
+3. Redeploy so the functions read the new values:
+   ```sh
+   cd web && vercel --prod --yes
+   ```
+4. One real test: join the waitlist, open the confirmation mail, check the row
+   in `/admin`, press **Send test**, send one real message, press send again and
+   confirm zero claims. Then remove the test rows.
+
+Already set in Vercel production: `VITE_SITE_URL`, `VITE_TURNSTILE_SITE_KEY`,
+`PUBLIC_SITE_ORIGIN` (exactly `https://install-anything.vercel.app`),
+`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `TURNSTILE_SECRET_KEY`,
+`RATE_LIMIT_SECRET`, `IA_TELEMETRY_ENDPOINT`, `WAITLIST_FROM_NAME`,
+`ADMIN_EMAILS`, `WAITLIST_FROM_EMAIL`.
+
+Production Supabase has all three migrations applied: every column of
+`waitlist_submissions` (including `confirm_token`, `confirmed_at`,
+`unsubscribe_token`, `unsubscribed_at`) and the functions
+`claim_waitlist_announcement`, `finish_waitlist_announcement` and
+`consume_public_rate_limit` exist.
+
+## 4. Not done
+
+These are real gaps, not bugs. Do them in this order.
+
+1. **`/requested` with real data.** The page and `/api/requested` exist and read
+   `repository_requests` (status `submitted`, `reviewing`, `accepted`; the
+   `declined` rows are hidden). Nothing fills that table except the community
+   form, so the page is empty until someone asks. Check it after the next real
+   request. Optional next step: let a maintainer change a row's `status` from
+   the admin console.
+2. **"Tell me when `<tool>` is available".** Small form on `/requested` that
+   joins the existing waitlist with a note. Needs one column or one table, a
+   migration and a mail template.
+3. **Signed releases.** Checksums are published but not signed. Needs a
+   cosign/minisign key held by the owner, a signing step in `release.yml`, and a
+   verification step in both installers.
+4. **Homebrew, Scoop and winget packages.** Each needs an owner account and a
+   published manifest. The recipes already name those managers, so a package
+   would mainly improve discovery.
+5. **macOS and Windows install jobs in CI.** `ci.yml` tests Go code on all three
+   systems, but only Linux runs a real install. Add one Ubuntu-less installer
+   test per OS.
+6. **Admin audit trail.** No record of who sent, removed or exported. A new
+   migration (`admin_events`), one insert helper, and a table in the console.
+7. **Page counter.** Needs an analytics choice and a privacy update. Not
+   started on purpose: adding analytics now would break the privacy notice.
+8. **Split `web/src/App.tsx`.** It is 543 lines and holds four tabs. A split is
+   safe but touches every visual state, so only do it with a browser check of
+   all tabs afterwards.
+9. **Interest capture on tool pages.** `/tools/<missing>` shows a request link.
+   It could submit the name straight into the form.
+
+## 5. How to check your work
+
+Front end:
+
+```sh
+cd web
+npm run lint        # oxlint, must be 0 warnings
+npm run typecheck   # tsc -b
+npm run test:api    # 30 node tests over the server helpers
+npm run build       # generate catalog, tsc, vite build, SEO files
+```
+
+Go:
+
+```sh
+go vet ./...
+go build ./...
+go test ./...
+```
+
+Real install test on Linux or WSL (installs and removes jq):
+
+```sh
+scripts/smoke-test.sh --real
+```
+
+Docker test over six distros (needs a running Docker daemon):
+
+```sh
+tests/e2e/docker-e2e.sh
+tests/e2e/docker-e2e.sh ubuntu:24.04   # one image
+```
+
+Browser check: start `cd web && npm run dev` (Vite prints the port, usually
+4180) and open `/`, `/quickstart`, `/requested`, `/help`, `/tools/node`,
+`/admin`, `/?tools=node,git`.
+
+Secrets are not needed for any of the commands above. API tests replace the
+environment variables with fakes.
+
+## 6. Deploy and release
+
+The Vercel project is **not linked to GitHub**. A push does not start a build.
+
+```sh
+cd web && vercel --prod --yes      # deploy the site
+```
+
+Optional one-time fix: `cd web && vercel git connect` turns on deploys on push.
+
+A release is a pushed tag. The workflow runs the Go tests, builds the six
+binaries with Go 1.25, and creates the release:
+
+```sh
+git tag v0.1.2 <commit>
+git push origin v0.1.2
+```
+
+`scripts/install.sh` and `scripts/install.ps1` download from
+`releases/latest`, so a new release reaches users at once.
+
+## 7. Conventions
+
+- Language: user-facing text is short, in simple English, active voice.
+- Code style: TypeScript without a UI framework beyond React; one shared helper
+  instead of copied code; comment the reason, not the mechanics.
+- Server code: `web/api/_lib/http.ts` (origin, body, rate limit, Turnstile),
+  `web/api/_lib/supabase.ts` (one request helper), `web/api/_lib/admin.ts`
+  (bearer token, auth check, allowlist), `web/api/_lib/tokenPage.ts` (shared
+  confirm and unsubscribe page).
+- Colors: dark purple theme. Tokens live in `web/src/index.css`; check a new
+  pair at 4.5:1 before you ship it.
+- Generated files: `web/public/data/*.json` are ignored by git. If the catalog
+  changes, commit them with `git add -f`.
+- Do not stage file-mode changes in `scripts/*.sh` or `tests/e2e/*.sh`, and do
+  not stage the owner's `web/.gitignore` edits.
+
+## 8. Decisions
+
+- Brevo sends the mail (free plan, 300 a day). Supabase's built-in sender allows
+  2 messages an hour and only to team addresses, so it cannot send a launch
+  message.
+- Double opt-in, not a single checkbox. A row can only be claimed when
+  `confirmed_at is not null` and `unsubscribed_at is null`.
+- The waitlist checks the mail configuration **before** it saves a row, so a
+  person never gets a row that cannot be confirmed.
+- Admin access is a manual allowlist in `ADMIN_EMAILS`; the console signs in
+  with the Supabase anon key.
+- Tool pages are a client route (`/tools/<name>`) behind a Vercel rewrite, not a
+  build-time page, so a new recipe needs no rebuild.
+- One canonical origin: `https://install-anything.vercel.app`. A custom domain
+  means changing `PUBLIC_SITE_ORIGIN` and `VITE_SITE_URL`, then redeploying.

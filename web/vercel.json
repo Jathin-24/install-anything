@@ -3,7 +3,10 @@
     { "source": "/admin", "destination": "/index.html" },
     { "source": "/admin/", "destination": "/index.html" },
     { "source": "/tools", "destination": "/index.html" },
-    { "source": "/tools/(.*)", "destination": "/index.html" }
+    { "source": "/tools/(.*)", "destination": "/index.html" },
+    { "source": "/quickstart", "destination": "/index.html" },
+    { "source": "/requested", "destination": "/index.html" },
+    { "source": "/help", "destination": "/index.html" }
   ],
   "headers": [
     {
