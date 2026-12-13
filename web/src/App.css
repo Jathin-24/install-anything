@@ -1190,3 +1190,57 @@ details.install-options > summary { transition: color 180ms ease; }
 details.install-options[open] .install-option-list { animation: ia-tab-in 300ms ease both; }
 .intake-card { animation: ia-tab-in 420ms ease both; }
 
+
+/* ---------- Flow strip + tighter card motion ---------- */
+.hero-flow {
+  position: relative;
+  margin-top: 18px;
+  padding: 14px 16px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  border: 1px solid #ffffff1c;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #5b2ee01f, #ffffff08 55%);
+  overflow: hidden;
+}
+.flow-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--ink-soft);
+}
+.flow-step b {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #a78bfa;
+  color: #180b3d;
+  font: 700 10px var(--mono);
+}
+.flow-arrow { color: var(--accent); font-weight: 700; }
+.flow-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #a78bfa, transparent);
+  background-size: 40% 100%;
+  background-repeat: no-repeat;
+  animation: ia-flow-slide 2.6s ease-in-out infinite;
+}
+@keyframes ia-flow-slide {
+  0% { background-position: -40% 0; }
+  100% { background-position: 140% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flow-line { animation: none; }
+}
+/* Cards beyond the first six still enter, with a capped delay. */
+.recipe-card:nth-child(n+7) { animation-delay: 220ms; }

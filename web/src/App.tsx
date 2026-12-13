@@ -438,6 +438,12 @@ function App() {
               </div>
             ))}
             <p className="hero-install-next">Then install anything: <code>ia install gh:nodejs/node</code></p>
+            <div className="hero-flow" aria-hidden="true">
+              <span className="flow-step"><b>1</b> Copy</span><span className="flow-arrow">→</span>
+              <span className="flow-step"><b>2</b> Paste in terminal</span><span className="flow-arrow">→</span>
+              <span className="flow-step"><b>3</b> ia shows the plan — you approve</span>
+              <span className="flow-line" />
+            </div>
           </aside>
         </section>
       </div>

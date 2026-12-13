@@ -1,31 +1,31 @@
 /** Brand icons for every reviewed tool.
- *  Official logos come from the Simple Icons set (CC0) on the jsDelivr CDN.
- *  Three tools have no Simple Icons entry (jq, ripgrep, VS Code) and draw a
- *  clean fallback glyph instead (see ToolIcon in App.tsx). */
+ *  Official logos come from the Simple Icons set (CC0), self-hosted in
+ *  /icons so they never depend on a CDN. jq, ripgrep and VS Code have no
+ *  Simple Icons entry, so /icons holds small hand-drawn marks for them. */
 
 export type ToolIcon = { kind: 'cdn'; url: string } | { kind: 'glyph'; label: string }
 
-export const iconCdn = (slug: string): ToolIcon => ({
+const selfHosted = (file: string): ToolIcon => ({
   kind: 'cdn',
-  url: `https://cdn.jsdelivr.net/npm/simple-icons@14/icons/${slug}.svg`,
+  url: `/icons/${file}.svg`,
 })
 
 const glyph = (label: string): ToolIcon => ({ kind: 'glyph', label })
 
 const toolIcons: Record<string, ToolIcon> = {
-  node: iconCdn('nodedotjs'),
-  python: iconCdn('python'),
-  go: iconCdn('go'),
-  rust: iconCdn('rust'),
-  docker: iconCdn('docker'),
-  git: iconCdn('git'),
-  gh: iconCdn('github'),
-  cmake: iconCdn('cmake'),
-  neovim: iconCdn('neovim'),
-  make: iconCdn('gnu'),
-  jq: glyph('jq'),
-  ripgrep: glyph('rg'),
-  vscode: glyph('VS'),
+  node: selfHosted('node'),
+  python: selfHosted('python'),
+  go: selfHosted('go'),
+  rust: selfHosted('rust'),
+  docker: selfHosted('docker'),
+  git: selfHosted('git'),
+  gh: selfHosted('gh'),
+  cmake: selfHosted('cmake'),
+  neovim: selfHosted('neovim'),
+  make: selfHosted('make'),
+  jq: selfHosted('jq'),
+  ripgrep: selfHosted('ripgrep'),
+  vscode: selfHosted('vscode'),
 }
 
 export function toolIcon(name: string): ToolIcon {
