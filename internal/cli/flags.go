@@ -61,6 +61,7 @@ type opFlags struct {
 	yes   bool
 	dry   bool
 	via   string
+	in    string
 	files stringList
 }
 
@@ -69,6 +70,7 @@ func (f *opFlags) bind(fs *flag.FlagSet) {
 	fs.BoolVar(&f.yes, "y", false, "")
 	fs.BoolVar(&f.dry, "dry-run", false, "")
 	fs.StringVar(&f.via, "via", "", "")
+	fs.StringVar(&f.in, "in", "", "")
 	fs.Var(&f.files, "preset-file", "")
 }
 

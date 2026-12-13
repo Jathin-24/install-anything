@@ -21,14 +21,26 @@ type doctorCheck struct {
 
 // doctorReport is the machine-readable form printed by `ia doctor --json`.
 type doctorReport struct {
-	OS            string        `json:"os"`
-	Arch          string        `json:"arch"`
-	Distro        string        `json:"distro,omitempty"`
-	DistroVersion string        `json:"distro_version,omitempty"`
-	WSL           bool          `json:"wsl"`
-	Managers      []string      `json:"package_managers"`
-	Checks        []doctorCheck `json:"checks"`
-	OK            bool          `json:"ok"`
+	OS              string        `json:"os"`
+	Arch            string        `json:"arch"`
+	Distro          string        `json:"distro,omitempty"`
+	DistroVersion   string        `json:"distro_version,omitempty"`
+	WSL             bool          `json:"wsl"`
+	WSLDistros      []string      `json:"wsl_distros,omitempty"`
+	WSLManagers     []string      `json:"wsl_managers,omitempty"`
+	DockerAvailable bool          `json:"docker_available"`
+	DockerRunning   bool          `json:"docker_running"`
+	DockerVersion   string        `json:"docker_version,omitempty"`
+	Managers        []string      `json:"package_managers"`
+	Checks          []doctorCheck `json:"checks"`
+	OK              bool          `json:"ok"`
+}
+
+func orNone(list []string) string {
+	if len(list) == 0 {
+		return "none"
+	}
+	return strings.Join(list, ", ")
 }
 
 func cmdDoctor(ctx context.Context, a *App, args []string) error {
@@ -76,6 +88,22 @@ func cmdDoctor(ctx context.Context, a *App, args []string) error {
 	if info.WSL {
 		report("ok", "WSL detected: tools install inside this Linux distro, not on Windows")
 	}
+	if info.OS == "windows" {
+		if len(info.WSLDistros) == 0 {
+			report("warn", "WSL: no distro installed (install one with: wsl.exe --install -d Ubuntu) - ia install --in wsl is not available until then")
+		} else {
+			report("ok", fmt.Sprintf("WSL: distro(s) %s; inside WSL found package managers: %s", strings.Join(info.WSLDistros, ", "), orNone(info.WSLManagers)))
+		}
+	}
+	if info.DockerAvailable {
+		if info.DockerRunning {
+			report("ok", fmt.Sprintf("Docker: engine is running (version %s) - ia install --in docker can use it", info.DockerVersion))
+		} else {
+			report("warn", "Docker: program is installed but the engine is not running - start Docker Desktop for ia install --in docker")
+		}
+	} else if info.OS == "windows" {
+		report("warn", "Docker: program not found on this machine - ia install --in docker needs Docker Desktop or a Docker engine")
+	}
 
 	if err := os.MkdirAll(a.Home, 0o700); err != nil {
 		report("fail", fmt.Sprintf("cannot create ia home %s: %v", a.Home, err))
@@ -100,14 +128,19 @@ func cmdDoctor(ctx context.Context, a *App, args []string) error {
 
 	if *asJSON {
 		out := doctorReport{
-			OS:            info.OS,
-			Arch:          info.Arch,
-			Distro:        info.Distro,
-			DistroVersion: info.DistroVersion,
-			WSL:           info.WSL,
-			Managers:      info.Managers,
-			Checks:        checks,
-			OK:            fails == 0,
+			OS:              info.OS,
+			Arch:            info.Arch,
+			Distro:          info.Distro,
+			DistroVersion:   info.DistroVersion,
+			WSL:             info.WSL,
+			WSLDistros:      info.WSLDistros,
+			WSLManagers:     info.WSLManagers,
+			DockerAvailable: info.DockerAvailable,
+			DockerRunning:   info.DockerRunning,
+			DockerVersion:   info.DockerVersion,
+			Managers:        info.Managers,
+			Checks:          checks,
+			OK:              fails == 0,
 		}
 		enc := json.NewEncoder(a.Out)
 		enc.SetIndent("", "  ")

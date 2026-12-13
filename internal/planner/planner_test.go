@@ -188,6 +188,32 @@ func TestEveryBuiltinPresetPlansOnItsPlatforms(t *testing.T) {
 	}
 }
 
+func TestEnvWSLAndDockerPlans(t *testing.T) {
+	winWSL := scanner.Info{OS: "windows", Arch: "amd64", Managers: []string{"winget"}, WSLDistros: []string{"docker-desktop", "Ubuntu"}, WSLDistro: "Ubuntu", WSLManagers: []string{"apt"}, DockerAvailable: true, DockerRunning: true, DockerVersion: "29"}
+	plan, err := Build(Request{Preset: load(t, "git"), Op: pkgmgr.Install, Env: "wsl"}, winWSL, scanner.Detection{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantWSL := [][]string{{"wsl.exe", "-d", "Ubuntu", "--exec", "bash", "-lc", "env DEBIAN_FRONTEND=noninteractive apt-get update"}, {"wsl.exe", "-d", "Ubuntu", "--exec", "bash", "-lc", "env DEBIAN_FRONTEND=noninteractive apt-get install -y git"}}
+	if !reflect.DeepEqual(argvs(plan), wantWSL) {
+		t.Fatalf("wsl %v", argvs(plan))
+	}
+	plan, err = Build(Request{Preset: load(t, "git"), Op: pkgmgr.Install, Env: "docker"}, winWSL, scanner.Detection{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantDocker := [][]string{{"docker", "run", "--name", "ia-git", "-d", "--entrypoint", "sleep", "debian:bookworm-slim", "infinity"}, {"docker", "exec", "ia-git", "bash", "-lc", "env DEBIAN_FRONTEND=noninteractive apt-get update"}, {"docker", "exec", "ia-git", "bash", "-lc", "env DEBIAN_FRONTEND=noninteractive apt-get install -y git"}}
+	if !reflect.DeepEqual(argvs(plan), wantDocker) {
+		t.Fatalf("docker %v", argvs(plan))
+	}
+	if _, err = Build(Request{Preset: load(t, "vscode"), Op: pkgmgr.Install, Env: "docker"}, winWSL, scanner.Detection{}); err == nil {
+		t.Fatal("vscode in docker must fail: no apt method / container unsafe")
+	}
+	if _, err = Build(Request{Preset: load(t, "git"), Op: pkgmgr.Install, Env: "wsl"}, windows, scanner.Detection{}); err == nil || !strings.Contains(err.Error(), "no WSL distro") {
+		t.Fatalf("no distro: %v", err)
+	}
+}
+
 func TestVersionMatchesAndQuote(t *testing.T) {
 	for _, tt := range []struct {
 		have, want string

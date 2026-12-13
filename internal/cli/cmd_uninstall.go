@@ -8,7 +8,7 @@ import (
 	"github.com/Jathin-24/install-anything/internal/pkgmgr"
 )
 
-const usageUninstall = "ia uninstall <preset>... [--yes] [--dry-run] [--via <manager>]"
+const usageUninstall = "ia uninstall <preset>... [--yes] [--dry-run] [--via <manager>] [--in host|wsl|docker]"
 
 func init() {
 	register("uninstall", "Remove tools (ia uninstall git)", cmdUninstall)
@@ -38,10 +38,15 @@ func cmdUninstall(ctx context.Context, a *App, args []string) error {
 			return err
 		}
 		via := f.via
-		if entry, ok := st.Get(p.Name); ok && via == "" {
+		env := f.in
+		entry, tracked := st.Get(p.Name)
+		if entry.Env != "" && entry.Env != "host" && env == "" {
+			env = entry.Env
+		}
+		if tracked && via == "" && env == "" {
 			via = entry.Manager
 		}
-		outcome, _, err := a.runOp(ctx, pkgmgr.Uninstall, p, "", via, &f, info)
+		outcome, _, err := a.runOpForEnv(ctx, pkgmgr.Uninstall, p, "", via, env, &f, info)
 		if err != nil {
 			return err
 		}

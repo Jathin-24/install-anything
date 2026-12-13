@@ -59,6 +59,27 @@
         "make"
       ],
       "notes": "Homebrew installs GNU Make as gmake to avoid replacing macOS make."
+    },
+    {
+      "manager": "winget",
+      "packages": [
+        "ezwinports.make"
+      ],
+      "notes": "ezwinports packages GNU Make 4.4.1 for Windows."
+    },
+    {
+      "manager": "choco",
+      "packages": [
+        "make"
+      ],
+      "notes": "Chocolatey packages GNU Make 4.4.1. Run in an Administrator terminal."
+    },
+    {
+      "manager": "scoop",
+      "packages": [
+        "make"
+      ],
+      "notes": "Scoop main bucket: GNU Make 4.4.1 (ezwinports)."
     }
   ]
 }

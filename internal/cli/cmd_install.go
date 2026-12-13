@@ -11,7 +11,7 @@ import (
 	"github.com/Jathin-24/install-anything/internal/state"
 )
 
-const usageInstall = "ia install <preset>[@version]... [--yes] [--dry-run] [--via <manager>] [--preset-file <file>]"
+const usageInstall = "ia install <preset>[@version]... [--yes] [--dry-run] [--via <manager>] [--in host|wsl|docker] [--preset-file <file>]"
 
 func init() {
 	register("install", "Install one or more tools (ia install git node@20)", cmdInstall)
@@ -27,6 +27,10 @@ func cmdInstall(ctx context.Context, a *App, args []string) error {
 	}
 	if len(pos) == 0 {
 		return usagef("usage: %s", usageInstall)
+	}
+	pos, err = expandBundleArgs(a, "install", pos)
+	if err != nil {
+		return err
 	}
 	reg, err := a.registry(f.files)
 	if err != nil {
@@ -52,7 +56,17 @@ func cmdInstall(ctx context.Context, a *App, args []string) error {
 			// `ia upgrade` and `ia uninstall` work on it. A dry run changes
 			// nothing, so it never writes state.
 			if !f.dry {
-				a.record(p, a.detect(ctx, p).Version, plan.Manager)
+				d := a.detectForEnv(ctx, p, info, f.in)
+				if d.ProbeFailed && !d.OnPath && f.in == "" {
+					fmt.Fprintf(a.Out, "%s: a version of %s is on PATH but its version command fails (via %s, package %s); open a new terminal or repair it with `%s --help`\n", p.Name, p.Name, d.Manager, d.Package, p.Name)
+				} else if !d.OnPath && d.Installed && f.in == "" {
+					fmt.Fprintf(a.Out, "%s: %s reports it installed (%s), but it is not on PATH in this terminal yet - open a new terminal to use it\n", p.Name, d.Manager, d.Package)
+				}
+				mgr := plan.Manager
+				if mgr == "" {
+					mgr = d.Manager
+				}
+				a.recordEnv(p, d.Version, mgr, plan.Env)
 			}
 			continue
 		}
@@ -60,17 +74,36 @@ func cmdInstall(ctx context.Context, a *App, args []string) error {
 			continue
 		}
 		a.reportSuccessfulInstall(ctx)
-		det := a.detect(ctx, p)
-		if det.Installed {
+		det := a.detectForEnv(ctx, p, info, f.in)
+		switch {
+		case f.in == "wsl":
+			if det.Installed {
+				fmt.Fprintf(a.Out, "\n[ok] %s %s installed inside WSL\n", p.Name, det.Version)
+			} else {
+				fmt.Fprintf(a.Out, "\n[ok] %s installed inside WSL, but ia cannot see it yet - run `wsl.exe --exec %s --version`\n", p.Name, p.Name)
+			}
+		case f.in == "docker":
+			if det.Installed {
+				fmt.Fprintf(a.Out, "\n[ok] %s %s installed in Docker container ia-%s\n", p.Name, det.Version, p.Name)
+			} else if det.Container {
+				fmt.Fprintf(a.Out, "\n[ok] %s container ia-%s is ready, but the tool version command fails inside it - run `docker exec ia-%s %s --version`\n", p.Name, p.Name, p.Name, p.Name)
+			} else {
+				fmt.Fprintf(a.Out, "\n[ok] %s installed, but ia cannot see it in Docker yet - run `docker exec ia-%s %s --version`\n", p.Name, p.Name, p.Name)
+			}
+		case det.ProbeFailed && !det.OnPath:
+			fmt.Fprintf(a.Out, "\n[ok] %s installed via %s (%s), but its version command fails in this terminal - open a new terminal and run `%s --version`\n", p.Name, plan.Manager, det.Package, p.Name)
+		case det.OnPath:
 			fmt.Fprintf(a.Out, "\n[ok] %s %s installed\n", p.Name, det.Version)
-		} else {
-			fmt.Fprintf(a.Out, "\n[ok] %s installed, but it is not on PATH yet - open a new terminal and run it again\n", p.Name)
+		case det.Installed:
+			fmt.Fprintf(a.Out, "\n[ok] %s installed via %s (%s), but it is not on PATH yet - open a new terminal and run `%s --version`\n", p.Name, plan.Manager, det.Package, p.Name)
+		default:
+			fmt.Fprintf(a.Out, "\n[ok] %s installed, but ia cannot see it yet - open a new terminal and run it again\n", p.Name)
 		}
 		v := det.Version
 		if v == "" {
 			v = ver
 		}
-		a.record(p, v, plan.Manager)
+		a.recordEnv(p, v, plan.Manager, plan.Env)
 	}
 	return nil
 }
@@ -78,7 +111,11 @@ func cmdInstall(ctx context.Context, a *App, args []string) error {
 // record adds a tool to the state file. A failed write only warns: the tool is
 // installed either way.
 func (a *App) record(p *preset.Preset, version, manager string) {
-	if err := a.store().Record(state.Entry{Name: p.Name, Version: version, Manager: manager}); err != nil {
+	a.recordEnv(p, version, manager, "")
+}
+
+func (a *App) recordEnv(p *preset.Preset, version, manager, env string) {
+	if err := a.store().Record(state.Entry{Name: p.Name, Version: version, Manager: manager, Env: env}); err != nil {
 		fmt.Fprintf(a.Err, "warning: could not record %s in the state file: %v\n", p.Name, err)
 	}
 }

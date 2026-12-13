@@ -13,9 +13,12 @@ import (
 
 // Entry records one tool installed by ia.
 type Entry struct {
-	Name        string    `json:"name"`
-	Version     string    `json:"version,omitempty"`
-	Manager     string    `json:"manager"`
+	Name    string `json:"name"`
+	Version string `json:"version,omitempty"`
+	Manager string `json:"manager"`
+	// Env says where the tool lives: "host" (this system), "wsl" (inside
+	// the default WSL distro) or "docker" (inside the ia-<tool> container).
+	Env         string    `json:"env,omitempty"`
 	InstalledAt time.Time `json:"installed_at"`
 }
 

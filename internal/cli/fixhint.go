@@ -1,0 +1,67 @@
+package cli
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+
+	"github.com/Jathin-24/install-anything/internal/executor"
+	"github.com/Jathin-24/install-anything/internal/planner"
+)
+
+// fixHint returns a short, exact next step for a failed plan or error.
+// It never runs anything; it only tells the user what to do next.
+func fixHint(plan *planner.Plan, err error) string {
+	if err == nil {
+		return ""
+	}
+	var se *executor.StepError
+	if errors.As(err, &se) {
+		out := strings.ToLower(se.Output)
+		step := se.Step.String()
+		switch {
+		case strings.Contains(out, "0x80072f8f") || strings.Contains(out, "ssl") || strings.Contains(out, "certificate"):
+			return "Fix hint: this looks like a network or certificate problem. Check your internet connection, then run the same command again."
+		case strings.Contains(out, "access is denied") || strings.Contains(out, "requires elevation") || strings.Contains(out, "administrator"):
+			return "Fix hint: Windows blocked the install. Close this terminal, open it with \"Run as administrator\", then run the same command again."
+		case strings.Contains(out, "another instance") || strings.Contains(out, "already running"):
+			return "Fix hint: another install is running. Wait for it to finish, then run the same command again."
+		case strings.Contains(out, "no matching package") || strings.Contains(out, "no package found") || strings.Contains(out, "package not found"):
+			return "Fix hint: the package source has no match. Run `ia doctor`, then try `ia install " + plan.Preset + " --via scoop` (or another manager from `ia info " + plan.Preset + "`)."
+		case strings.Contains(out, "e: dpkg was interrupted") || strings.Contains(out, "dpkg --configure"):
+			return "Fix hint: the package tool was stopped mid-way. Run `sudo dpkg --configure -a`, then run the same command again."
+		case strings.Contains(out, "lock timeout") || strings.Contains(out, "/var/lib/dpkg/lock"):
+			return "Fix hint: the package tool is busy. Wait a few seconds, then run the same command again."
+		case strings.Contains(out, "no space left") || strings.Contains(out, "insufficient free"):
+			return "Fix hint: not enough free disk space. Free some space, then run the same command again."
+		case strings.Contains(out, "404") && strings.Contains(out, "http"):
+			return "Fix hint: a download link is not working (404). Check your internet, then run `ia doctor` and try the same command again."
+		case strings.Contains(step, "wsl.exe"):
+			return "Fix hint: WSL cannot run. Install Ubuntu with `wsl.exe --install -d Ubuntu`, open Ubuntu once, then run the same command again."
+		case strings.Contains(step, "docker"):
+			return "Fix hint: Docker cannot run. Start Docker Desktop, wait until the whale icon is ready, then run the same command again."
+		default:
+			return fmt.Sprintf("Fix hint: step %d failed (%s). Read the error above, then run `ia doctor`. To try once more, run the same command again.", se.Index, step)
+		}
+	}
+	msg := err.Error()
+	switch {
+	case strings.Contains(msg, "no WSL distro"):
+		return "Fix hint: install Ubuntu with `wsl.exe --install -d Ubuntu`, open Ubuntu once to finish setup, then run the same command again."
+	case strings.Contains(msg, "Docker is installed but not running") || strings.Contains(msg, "Docker Desktop"):
+		return "Fix hint: start Docker Desktop, wait until the whale icon is ready, then run the same command again."
+	case strings.Contains(msg, "no supported package manager"):
+		return "Fix hint: install a package manager first (for example winget, or run `ia setup`), then run the same command again."
+	case strings.Contains(msg, "unknown preset"):
+		return "Fix hint: run `ia search` to find the correct name, then run the same command again."
+	default:
+		return ""
+	}
+}
+
+// printFixHint prints the fix hint for an error to the error writer, if one applies.
+func (a *App) printFixHint(plan *planner.Plan, err error) {
+	if h := fixHint(plan, err); h != "" {
+		fmt.Fprintln(a.Err, h)
+	}
+}

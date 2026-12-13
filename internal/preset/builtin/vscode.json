@@ -26,6 +26,34 @@
       ]
     },
     {
+      "manager": "apt",
+      "packages": [
+        "code"
+      ],
+      "notes": "Needs the Microsoft apt repository (packages.microsoft.com). See https://code.visualstudio.com/docs/setup/linux"
+    },
+    {
+      "manager": "dnf",
+      "packages": [
+        "code"
+      ],
+      "notes": "Needs the Microsoft yum repository. See https://code.visualstudio.com/docs/setup/linux"
+    },
+    {
+      "manager": "zypper",
+      "packages": [
+        "code"
+      ],
+      "notes": "Needs the Microsoft yum repository. See https://code.visualstudio.com/docs/setup/linux"
+    },
+    {
+      "manager": "pacman",
+      "packages": [
+        "code"
+      ],
+      "notes": "pacman installs Code - OSS (the open-source build), not the Microsoft-branded build. The Microsoft build is in the AUR as visual-studio-code-bin."
+    },
+    {
       "manager": "winget",
       "packages": [
         "Microsoft.VisualStudioCode"

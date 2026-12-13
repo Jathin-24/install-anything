@@ -9,7 +9,7 @@ import (
 	"github.com/Jathin-24/install-anything/internal/state"
 )
 
-const usageUpgrade = "ia upgrade <preset>... | --all | --self [--check] [--force] [--yes] [--dry-run]"
+const usageUpgrade = "ia upgrade <preset>... | --all | --self [--check] [--force] [--yes] [--dry-run] [--in host|wsl|docker]"
 
 // selfUpgrade is set by cmd_self.go (phase 7).
 var selfUpgrade func(ctx context.Context, a *App, check, force bool) error
@@ -74,11 +74,15 @@ func cmdUpgrade(ctx context.Context, a *App, args []string) error {
 			return err
 		}
 		via := f.via
+		env := f.in
 		entry, known := st.Get(p.Name)
-		if via == "" && known {
+		if entry.Env != "" && entry.Env != "host" && env == "" {
+			env = entry.Env
+		}
+		if via == "" && known && env == "" {
 			via = entry.Manager
 		}
-		outcome, plan, err := a.runOp(ctx, pkgmgr.Upgrade, p, "", via, &f, info)
+		outcome, plan, err := a.runOpForEnv(ctx, pkgmgr.Upgrade, p, "", via, env, &f, info)
 		if err != nil {
 			if !all {
 				return err
@@ -88,10 +92,26 @@ func cmdUpgrade(ctx context.Context, a *App, args []string) error {
 			continue
 		}
 		if outcome == executor.OutcomeDone {
-			det := a.detect(ctx, p)
-			fmt.Fprintf(a.Out, "\n[ok] %s upgraded to %s\n", p.Name, det.Version)
+			det := a.detectForEnv(ctx, p, info, env)
+			if env != "" {
+				if det.Version != "" {
+					fmt.Fprintf(a.Out, "\n[ok] %s upgraded to %s in %s\n", p.Name, det.Version, env)
+				} else {
+					fmt.Fprintf(a.Out, "\n[ok] %s upgraded in %s\n", p.Name, env)
+				}
+			} else if det.ProbeFailed && !det.OnPath {
+				fmt.Fprintf(a.Out, "\n[ok] %s upgraded via %s, but its version command fails in this terminal - open a new terminal and run `%s --version`\n", p.Name, plan.Manager, p.Name)
+			} else if det.Version != "" {
+				fmt.Fprintf(a.Out, "\n[ok] %s upgraded to %s\n", p.Name, det.Version)
+			} else {
+				fmt.Fprintf(a.Out, "\n[ok] %s upgraded\n", p.Name)
+			}
 			if known {
-				st.Record(state.Entry{Name: p.Name, Version: det.Version, Manager: plan.Manager})
+				v := det.Version
+				if v == "" {
+					v = entry.Version
+				}
+				st.Record(state.Entry{Name: p.Name, Version: v, Manager: plan.Manager, Env: plan.Env})
 			}
 		}
 	}

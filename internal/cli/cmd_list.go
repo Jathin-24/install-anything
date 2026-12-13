@@ -46,27 +46,51 @@ func listScan(ctx context.Context, a *App, asJSON bool) error {
 	if err != nil {
 		return err
 	}
+	info := a.Scanner.Scan(ctx)
 	type row struct {
-		Name      string `json:"name"`
-		Installed bool   `json:"installed"`
-		Version   string `json:"version,omitempty"`
+		Name           string `json:"name"`
+		Installed      bool   `json:"installed"`
+		Version        string `json:"version,omitempty"`
+		PackageVersion string `json:"package_version,omitempty"`
+		OnPath         bool   `json:"on_path"`
+		ProbeFailed    bool   `json:"probe_failed,omitempty"`
+		DetectVia      string `json:"detect_via,omitempty"`
+		Manager        string `json:"manager,omitempty"`
 	}
 	var rows []row
 	for _, p := range reg.All() {
-		d := a.detect(ctx, p)
-		rows = append(rows, row{p.Name, d.Installed, d.Version})
+		d := a.detectFull(ctx, p, info)
+		v := d.Version
+		if v == "" {
+			v = "-"
+		}
+		mgr := d.Manager
+		if mgr == "" {
+			mgr = managerFor(p, info)
+		}
+		if mgr == "path" {
+			mgr = ""
+		}
+		rows = append(rows, row{p.Name, d.Installed, v, d.ManagerVersion, d.OnPath, d.ProbeFailed, d.Via, mgr})
 	}
 	if asJSON {
 		return writeJSON(a, rows)
 	}
 	tw := tabwriter.NewWriter(a.Out, 0, 4, 2, ' ', 0)
-	fmt.Fprintln(tw, "NAME\tSTATUS\tVERSION")
+	fmt.Fprintln(tw, "NAME\tSTATUS\tVERSION\tMANAGER")
 	for _, r := range rows {
 		status := "-"
-		if r.Installed {
+		switch {
+		case !r.Installed:
+			status = "-"
+		case r.ProbeFailed && !r.OnPath:
+			status = "broken probe"
+		case !r.OnPath:
+			status = "installed (not on PATH yet)"
+		default:
 			status = "installed"
 		}
-		fmt.Fprintf(tw, "%s\t%s\t%s\n", r.Name, status, r.Version)
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", r.Name, status, r.Version, orDash(r.Manager))
 	}
 	return tw.Flush()
 }
