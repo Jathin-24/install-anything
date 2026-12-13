@@ -159,7 +159,9 @@ function App() {
   const [loadError, setLoadError] = useState('')
   const [activeTab, setActiveTab] = useState<Tab>(initialTab)
   const [query, setQuery] = useState('')
-  const [osFilter, setOsFilter] = useState<OperatingSystem | 'all'>(() => detectedOperatingSystem())
+  // Start on "Any OS". Eden: the detected OS (Windows) hid make, which has
+  // no Windows method, so its card — and icon — never showed on page load.
+  const [osFilter, setOsFilter] = useState<OperatingSystem | 'all'>('all')
   const [workspaceName, setWorkspaceName] = useState('student-toolkit')
   const [workspaceDescription, setWorkspaceDescription] = useState('')
   const [workspaceTools, setWorkspaceTools] = useState<WorkspaceTool[]>([])
