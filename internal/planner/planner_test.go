@@ -173,7 +173,8 @@ func TestEveryBuiltinPresetPlansOnItsPlatforms(t *testing.T) {
 		{OS: "linux", IsRoot: true, Managers: []string{"dnf"}},
 		{OS: "linux", IsRoot: true, Managers: []string{"pacman"}},
 		{OS: "linux", IsRoot: true, Managers: []string{"apk"}},
-		{OS: "linux", IsRoot: true, Managers: []string{"zypper"}}}
+		{OS: "linux", IsRoot: true, Managers: []string{"zypper"}},
+		{OS: "darwin", Managers: []string{"npm"}}}
 	for _, p := range r.All() {
 		planned := 0
 		for _, h := range hosts {

@@ -31,7 +31,7 @@ It cannot run scripts - that is what keeps presets safe to share.
 | `description` | One line shown in `ia search`. |
 | `detect` | Probes tried in order. `command` is a bare program name + args. `version_regex` needs one capture group (default: first dotted number). A probe that fails to run means "not installed". |
 | `methods` | One entry per package manager, **in order of preference**. The first one available on the machine wins (`--via` overrides). |
-| `methods[].manager` | `apt` `dnf` `pacman` `zypper` `apk` `brew` `winget` `choco` `scoop` |
+| `methods[].manager` | `apt` `dnf` `pacman` `zypper` `apk` `brew` `winget` `choco` `scoop` `npm` |
 | `methods[].packages` | Package names (winget: package IDs). Letters, digits, `+ . _ : @ = / -`, must not start with `-`. |
 | `methods[].os` | Optional: `["darwin"]` etc. Use for Homebrew casks, which only work on macOS. |
 | `methods[].cask` | `true` for a Homebrew cask. |

@@ -62,6 +62,8 @@ func fixHint(plan *planner.Plan, err error) string {
 		return "Fix hint: install Ubuntu with `wsl.exe --install -d Ubuntu`, open Ubuntu once to finish setup, then run the same command again."
 	case strings.Contains(msg, "Docker is installed but not running") || strings.Contains(msg, "Docker Desktop"):
 		return "Fix hint: start Docker Desktop, wait until the whale icon is ready, then run the same command again."
+	case strings.Contains(msg, "preset supports: npm"):
+		return "Fix hint: npm was not found on this machine. Install Node.js first with `ia install node`, then run the same command again."
 	case strings.Contains(msg, "no supported package manager"):
 		return "Fix hint: install a package manager first (for example winget, or run `ia setup`), then run the same command again."
 	case strings.Contains(msg, "unknown preset"):

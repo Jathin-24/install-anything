@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strings"
 )
 
 // Op is an operation ia can perform on a preset.
@@ -39,6 +40,7 @@ var managers = []Manager{
 	{Name: "winget", Binary: "winget", OS: []string{"windows"}},
 	{Name: "choco", Binary: "choco", OS: []string{"windows"}, Hint: "Chocolatey needs an Administrator terminal."},
 	{Name: "scoop", Binary: "scoop", OS: []string{"windows"}},
+	{Name: "npm", Binary: "npm", OS: []string{"linux", "darwin", "windows"}, Hint: "npm installs into your own user folder. On Linux, a Node.js from nvm needs no administrator rights."},
 }
 
 // All returns every known manager.
@@ -67,6 +69,15 @@ func Names() []string {
 // SupportsVersionFlag reports whether the manager can pin a version with a
 // command-line flag (as opposed to a differently named package).
 func SupportsVersionFlag(name string) bool { return name == "winget" || name == "choco" }
+
+// npmLatest names the newest published version of a package. A scoped name
+// such as @scope/tool keeps its scope and only gains the tag.
+func npmLatest(pkg string) string {
+	if strings.HasSuffix(pkg, "@latest") {
+		return pkg
+	}
+	return pkg + "@latest"
+}
 
 func cat(prefix []string, rest ...string) []string {
 	out := make([]string, 0, len(prefix)+len(rest))
@@ -182,6 +193,22 @@ func Commands(name string, op Op, pkgs []string, cask bool, version string) ([][
 			return bad()
 		}
 		return [][]string{cat([]string{"scoop", verb}, pkgs...)}, nil
+	case "npm":
+		switch op {
+		case Install:
+			return [][]string{cat([]string{"npm", "install", "--global"}, pkgs...)}, nil
+		case Upgrade:
+			// npm has no separate upgrade; installing the package again with
+			// the latest tag moves it to the newest version.
+			var out [][]string
+			for _, p := range pkgs {
+				out = append(out, []string{"npm", "install", "--global", npmLatest(p)})
+			}
+			return out, nil
+		case Uninstall:
+			return [][]string{cat([]string{"npm", "uninstall", "--global"}, pkgs...)}, nil
+		}
+		return bad()
 	default:
 		return nil, fmt.Errorf("pkgmgr: unknown manager %q", name)
 	}

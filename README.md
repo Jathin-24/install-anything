@@ -2,7 +2,7 @@
 
 `ia` installs and manages everyday developer tools with simple, pip-style commands.
 It looks at your machine first, picks the right package manager (apt, dnf, pacman,
-zypper, apk, Homebrew, winget, Chocolatey, Scoop), shows you the exact commands,
+zypper, apk, Homebrew, winget, Chocolatey, Scoop, npm), shows you the exact commands,
 and only runs them after you say yes.
 
 ```
@@ -61,6 +61,7 @@ once. The installers tell you what to do.
 | WSL (Ubuntu etc.) | same as Linux - tools install inside the Linux distro |
 | macOS (Intel + Apple Silicon) | Homebrew |
 | Windows (native) | winget, Chocolatey, Scoop |
+| Any OS, npm tools | npm (needs Node.js 18 or newer; `ia install node` adds it) |
 | Other Unix | needs Homebrew; `ia doctor` tells you what is missing |
 
 Native binaries are built for linux/darwin/windows on amd64 and arm64.

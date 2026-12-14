@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "name": "sculta",
+  "description": "Pure-Rust 3D modeling engine for AI agents, with a CLI and an MCP server",
+  "homepage": "https://github.com/wrong-nebula/sculta",
+  "tags": [
+    "3d",
+    "modeling",
+    "mcp",
+    "rust"
+  ],
+  "detect": [
+    {
+      "command": [
+        "sculta",
+        "--version"
+      ],
+      "version_regex": "(\\d+(?:\\.\\d+)+)"
+    }
+  ],
+  "methods": [
+    {
+      "manager": "npm",
+      "packages": [
+        "sculta-3d"
+      ],
+      "version_packages": [
+        "sculta-3d@{version}"
+      ],
+      "notes": "Installs the WebAssembly build (about 0.8 MB). Needs Node.js 18 or newer; ia install node adds it."
+    }
+  ]
+}

@@ -16,6 +16,7 @@ const osOrder: OperatingSystem[] = ['windows', 'darwin', 'linux']
 const managerOS: Record<string, OperatingSystem[]> = {
   apt: ['linux'], dnf: ['linux'], pacman: ['linux'], zypper: ['linux'], apk: ['linux'],
   brew: ['darwin', 'linux'], winget: ['windows'], choco: ['windows'], scoop: ['windows'],
+  npm: ['linux', 'darwin', 'windows'],
 }
 
 function osForMethod(method: Method): OperatingSystem[] {
@@ -120,6 +121,7 @@ function ToolPage({ name }: { name: string }) {
         <a className="brand" href="/" aria-label="Install Anything home">
           <LogoMark size={38} />
           <span className="brand-word">install <em>anything</em></span>
+          <span className="beta-chip" title="ia is in beta">Beta</span>
         </a>
         <nav className="nav-tabs" aria-label="Main navigation">
           <a className="nav-tab" href="/">Catalog</a>
@@ -136,7 +138,7 @@ function ToolPage({ name }: { name: string }) {
         {!loading && isCustom && override && (
           <>
             <header className="tool-header">
-              <span className="eyebrow">ADDED BY MAINTAINER</span>
+              <div className="tool-flag-row"><span className="eyebrow">ADDED BY MAINTAINER</span><span className="beta-chip" title="ia is in beta">Beta</span></div>
               <h1><ToolIcon name={name} imageUrl={override.image_url} large /> {name}</h1>
               <p>{override.description ?? 'A tool added by the maintainer.'}</p>
             </header>
@@ -165,7 +167,7 @@ function ToolPage({ name }: { name: string }) {
         {preset && (
           <>
             <header className="tool-header">
-              <span className="eyebrow">REVIEWED RECIPE</span>
+              <div className="tool-flag-row"><span className="eyebrow">REVIEWED RECIPE</span><span className="beta-chip" title="ia is in beta">Beta</span></div>
               <h1><ToolIcon name={preset.name} imageUrl={override?.image_url} large /> {preset.name}</h1>
               <p>{description}</p>
               <div className="tag-row">{(preset.tags ?? []).map((tag) => <span className="tag" key={tag}>{tag}</span>)}</div>

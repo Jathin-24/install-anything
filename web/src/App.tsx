@@ -26,7 +26,7 @@ type Catalog = {
 type WorkspaceTool = { name: string; version?: string }
 type Workspace = { schema: 1; name: string; description: string; tools: WorkspaceTool[] }
 
-const managers = ['apt', 'dnf', 'pacman', 'zypper', 'apk', 'brew', 'winget', 'choco', 'scoop']
+const managers = ['apt', 'dnf', 'pacman', 'zypper', 'apk', 'brew', 'winget', 'choco', 'scoop', 'npm']
 const operatingSystems: OperatingSystem[] = ['windows', 'darwin', 'linux']
 const operatingSystemLabels: Record<OperatingSystem, string> = {
   windows: 'Windows',
@@ -43,6 +43,7 @@ const managerOperatingSystems: Record<string, OperatingSystem[]> = {
   winget: ['windows'],
   choco: ['windows'],
   scoop: ['windows'],
+  npm: ['linux', 'darwin', 'windows'],
 }
 type InstallTarget = { id: 'windows' | 'darwin' | 'linux' | 'go'; label: string; command: string; note: string }
 const installTargets: InstallTarget[] = [
@@ -234,7 +235,7 @@ function App() {
         schema: 1,
         name: row.name,
         description: row.description ?? '',
-        tags: ['custom'],
+        tags: [],
         detect: [],
         methods: [],
       }))
@@ -254,6 +255,15 @@ function App() {
       ))
       .sort((a, b) => a.name.localeCompare(b.name))
   }, [presets, query, repositoryByPreset, osFilter, overrides])
+
+  /** Built-in presets plus the tools a maintainer added, minus hidden ones. */
+  const toolCount = useMemo(() => {
+    const builtIn = presets.filter((preset) => !overrides.get(preset.name)?.hidden).length
+    const added = [...overrides.values()].filter(
+      (row) => !row.hidden && !presets.some((preset) => preset.name === row.name),
+    ).length
+    return builtIn + added
+  }, [presets, overrides])
 
   const workspace: Workspace = {
     schema: 1,
@@ -425,6 +435,7 @@ function App() {
         <a className="brand" href="#" aria-label="Install Anything home">
           <LogoMark size={38} />
           <span className="brand-word">install <em>anything</em></span>
+          <span className="beta-chip" title="ia is in beta">Beta</span>
         </a>
         <nav className="nav-tabs" aria-label="Main navigation">
           <button className={activeTab === 'discover' ? 'nav-tab active' : 'nav-tab'} onClick={() => goToTab('discover')}>Discover</button>
@@ -447,7 +458,7 @@ function App() {
             </div>
             <p className="hero-platforms">Windows · macOS · Linux — one reviewed plan per OS</p>
             <div className="hero-trust">
-              <span><b>{presets.length || 13}</b> tools</span>
+              <span><b>{toolCount || 13}</b> tools</span>
               <span><b>3</b> systems</span>
               <span><b>0</b> silent runs</span>
               <span><b>Free</b> &amp; open source</span>
@@ -571,7 +582,7 @@ function App() {
                         <button className="icon-button" onClick={() => addToWorkspace(preset)} aria-label={`Add ${preset.name} to workspace`} title="Add to workspace">＋</button>
                       </div>
                       <p className="card-description">{overrides.get(preset.name)?.description ?? preset.description}</p>
-                      <div className="tag-row">{(preset.tags ?? []).slice(0, 3).map((tag) => <span className="tag" key={tag}>{tag}</span>)}</div>
+                      {(preset.tags ?? []).length > 0 && <div className="tag-row">{(preset.tags ?? []).slice(0, 3).map((tag) => <span className="tag" key={tag}>{tag}</span>)}</div>}
                       {repo && <a className="repo-link" href={`https://github.com/${repo}`} target="_blank" rel="noreferrer">github.com/{repo}<span aria-hidden="true">↗</span></a>}
                       {preset.methods.length > 0 && <div className="platform-summary">
                         <span>Available on</span>

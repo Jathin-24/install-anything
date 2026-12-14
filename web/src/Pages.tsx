@@ -12,6 +12,7 @@ function PageShell({ children }: PageProps) {
         <a className="brand" href="/" aria-label="Install Anything home">
           <LogoMark size={38} />
           <span className="brand-word">install <em>anything</em></span>
+          <span className="beta-chip" title="ia is in beta">Beta</span>
         </a>
         <nav className="nav-tabs" aria-label="Main navigation">
           <a className="nav-tab" href="/">Catalog</a>

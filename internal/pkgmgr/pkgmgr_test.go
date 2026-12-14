@@ -34,6 +34,9 @@ func TestCommands(t *testing.T) {
 		{"choco version", "choco", Install, []string{"nodejs-lts"}, false, "20.11.1", [][]string{{"choco", "install", "-y", "nodejs-lts", "--version", "20.11.1"}}},
 		{"scoop install", "scoop", Install, []string{"git"}, false, "", [][]string{{"scoop", "install", "git"}}},
 		{"scoop upgrade", "scoop", Upgrade, []string{"git"}, false, "", [][]string{{"scoop", "update", "git"}}},
+		{"npm install", "npm", Install, []string{"sculta-3d"}, false, "", [][]string{{"npm", "install", "--global", "sculta-3d"}}},
+		{"npm upgrade", "npm", Upgrade, []string{"sculta-3d"}, false, "", [][]string{{"npm", "install", "--global", "sculta-3d@latest"}}},
+		{"npm uninstall", "npm", Uninstall, []string{"sculta-3d"}, false, "", [][]string{{"npm", "uninstall", "--global", "sculta-3d"}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

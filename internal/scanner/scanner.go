@@ -473,6 +473,8 @@ func (s *Scanner) scanManagerInstalled(ctx context.Context, info Info) map[strin
 			argv = []string{"rpm", "-qa", "--queryformat", "%{NAME} %{VERSION}\n"}
 		case "apk":
 			argv = []string{"apk", "info"}
+		case "npm":
+			argv = []string{"npm", "list", "--global", "--depth=0"}
 		default:
 			continue
 		}
@@ -497,6 +499,19 @@ func parseManagerList(manager, raw string) map[string]string {
 	out := map[string]string{}
 	lines := strings.Split(raw, "\n")
 	switch manager {
+	case "npm":
+		// npm list --global --depth=0 prints lines like "├── sculta-3d@0.4.7".
+		for _, ln := range lines {
+			ln = strings.TrimSpace(ln)
+			if i := strings.Index(ln, "── "); i >= 0 {
+				ln = strings.TrimSpace(ln[i+4:])
+			}
+			at := strings.LastIndex(ln, "@")
+			if at <= 0 || at == len(ln)-1 {
+				continue
+			}
+			out[manager+":"+strings.ToLower(ln[:at])] = ln[at+1:]
+		}
 	case "choco":
 		for _, ln := range lines {
 			ln = strings.TrimSpace(ln)
