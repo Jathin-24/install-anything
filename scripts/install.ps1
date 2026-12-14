@@ -50,6 +50,7 @@ try {
     if ([string]::IsNullOrWhiteSpace($userPath)) { $newPath = $binDir } else { $newPath = "$userPath;$binDir" }
     [Environment]::SetEnvironmentVariable("Path", $newPath, "User")
     Write-Host "Added $binDir to your user PATH. Open a NEW terminal to use 'ia'."
+    Write-Host 'Or refresh this window now:  $env:Path = [Environment]::GetEnvironmentVariable("Path","User") + ";" + [Environment]::GetEnvironmentVariable("Path","Machine")'
   }
   & (Join-Path $binDir "ia.exe") version
   Write-Host "Try:  ia search   |   ia install git   |   ia upgrade --self"

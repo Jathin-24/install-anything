@@ -113,6 +113,13 @@ func (a *App) runOpForEnv(ctx context.Context, op pkgmgr.Op, p *preset.Preset, v
 	f.finalize()
 	outcome, err := executor.Execute(ctx, plan, a.Runner, executor.Options{DryRun: f.dry, Yes: f.yes, In: a.In, Out: a.Out, Err: a.Err, Log: a.logger(), Advisor: a.Advisor})
 	if err != nil {
+		// Some managers fail when there is nothing newer to install. winget
+		// returns 0x8a15002b for that. It is not a failure: the tool is
+		// already at the newest version, so say so and stop quietly.
+		if plan.Op == pkgmgr.Upgrade && alreadyCurrent(err) {
+			fmt.Fprintf(a.Out, "\n[ok] %s is already up to date (%s has no newer version).\n", plan.Preset, plan.Manager)
+			return executor.OutcomeSkipped, plan, nil
+		}
 		// One automatic resume: a busy mirror or a dropped connection often
 		// passes on a second try. Only steps that look like a network
 		// problem are retried; a wrong package name stays wrong.
@@ -129,6 +136,29 @@ func (a *App) runOpForEnv(ctx context.Context, op pkgmgr.Op, p *preset.Preset, v
 		a.printFixHint(plan, err)
 	}
 	return outcome, plan, err
+}
+
+// alreadyCurrent reports whether an upgrade failed only because the tool
+// is already at the newest version the package manager has.
+func alreadyCurrent(err error) bool {
+	var se *executor.StepError
+	if !errors.As(err, &se) {
+		return false
+	}
+	out := strings.ToLower(se.Output)
+	for _, s := range []string{
+		"no available upgrade found",
+		"no newer package versions are available",
+		"no applicable update",
+		"update not applicable",
+		"already the newest version",
+		"already installed and up-to-date",
+	} {
+		if strings.Contains(out, s) {
+			return true
+		}
+	}
+	return false
 }
 
 // isRetryable reports whether a failed step looks like a network

@@ -27,6 +27,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -38,6 +39,7 @@ jobs:
 
   smoke-linux:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -45,8 +47,36 @@ jobs:
           go-version: "1.25"
       - run: scripts/smoke-test.sh --real
 
+  # Real winget install, upgrade and remove on a Windows runner.
+  # This is the path real users take on Windows, so it must be proven.
+  smoke-windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.25"
+      - name: Real install, upgrade and remove (winget, choco or scoop)
+        shell: powershell
+        run: .\scripts\smoke-test.ps1 -Real
+
+  # Real Homebrew install, upgrade and remove on a macOS runner.
+  smoke-macos:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.25"
+      - name: Real install, upgrade and remove (Homebrew)
+        shell: bash
+        run: scripts/smoke-test.sh --real
+
   e2e-distros:
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -58,6 +88,7 @@ jobs:
   # temp folder, then check ia works with a fresh, empty home.
   clean-install-windows:
     runs-on: windows-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -94,6 +125,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -121,3 +153,40 @@ jobs:
           "$IA_BIN_DIR/ia" doctor
           "$IA_BIN_DIR/ia" list
           "$IA_BIN_DIR/ia" status
+
+  # Final gate. A job that is cancelled, skipped or never started must not
+  # leave a green run: this job fails the run unless every job above passed.
+  gate:
+    if: always()
+    needs:
+      - web
+      - test
+      - smoke-linux
+      - smoke-windows
+      - smoke-macos
+      - e2e-distros
+      - clean-install-windows
+      - clean-install-unix
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check every job succeeded
+        run: |
+          failed=0
+          check() {
+            if [ "$2" = "success" ]; then
+              echo "ok: $1"
+            else
+              echo "::error::$1 did not succeed (result: ${2:-none})"
+              failed=1
+            fi
+          }
+          check web                "${{ needs.web.result }}"
+          check test               "${{ needs.test.result }}"
+          check smoke-linux        "${{ needs.smoke-linux.result }}"
+          check smoke-windows      "${{ needs.smoke-windows.result }}"
+          check smoke-macos        "${{ needs.smoke-macos.result }}"
+          check e2e-distros        "${{ needs.e2e-distros.result }}"
+          check clean-install-windows "${{ needs.clean-install-windows.result }}"
+          check clean-install-unix "${{ needs.clean-install-unix.result }}"
+          exit $failed

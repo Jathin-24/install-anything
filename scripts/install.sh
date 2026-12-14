@@ -72,8 +72,11 @@ say "Installed: $BIN_DIR/ia"
 case ":$PATH:" in
   *":$BIN_DIR:"*) ;;
   *) say ""
-     say "NOTE: $BIN_DIR is not on your PATH. Add this line to ~/.bashrc or ~/.zshrc:"
-     say "  export PATH=\"$BIN_DIR:\$PATH\"" ;;
+     say "NOTE: $BIN_DIR is not on your PATH yet."
+     say "Use ia in this shell now:"
+     say "  export PATH=\"$BIN_DIR:\$PATH\""
+     say "Keep it for new shells: add that same line to ~/.bashrc or ~/.zshrc,"
+     say "or run:  ia doctor --fix-path" ;;
 esac
 say ""
 "$BIN_DIR/ia" version

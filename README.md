@@ -32,6 +32,27 @@ Useful flags: `--dry-run` (show the plan only), `--yes` (skip the question),
 `--in wsl|docker` (install inside WSL or a Docker container), `--distro NAME` (pick a WSL distro by name, or set `IA_WSL_DISTRO`),
 `--refresh` (Docker only: delete the old `ia-<tool>` container and start fresh), `--no-retry` (network failures are retried once by default).
 
+## Launch status (beta)
+
+`ia` is in beta. It is ready for early users. It is not ready for a "works everywhere" claim.
+
+Verified by a real install (not only unit tests):
+- Windows 10 x64: one-line install, `doctor`, `doctor --fix-path`, `install`, `undo`.
+- Ubuntu and Debian-based Docker containers: real installs and upgrades.
+- Clean one-line install on Windows, Ubuntu and macOS on every push.
+
+Not verified by a real install yet:
+- macOS Homebrew installs.
+- dnf, pacman, zypper and apk.
+- Windows winget/Chocolatey/Scoop installs, until the CI job below is green.
+
+Every push now runs a real `winget` install on a Windows runner and a real
+Homebrew install on a macOS runner. A final `gate` job fails the whole run if
+any job is cancelled or never starts, so a cancelled job cannot pass as green.
+
+There is no code signing yet. Windows SmartScreen and macOS Gatekeeper may warn
+once. The installers tell you what to do.
+
 ## Supported platforms
 
 | Platform | Package managers used |
@@ -54,6 +75,18 @@ curl -fsSL https://raw.githubusercontent.com/Jathin-24/install-anything/main/scr
 ```powershell
 irm https://raw.githubusercontent.com/Jathin-24/install-anything/main/scripts/install.ps1 | iex
 ```
+After the install, `ia` is in a folder that may not be on your PATH in the
+terminal you already have open. Open a new terminal, or refresh this one:
+
+```powershell
+# Windows: refresh PATH in the current window
+$env:Path = [Environment]::GetEnvironmentVariable("Path","User") + ";" + [Environment]::GetEnvironmentVariable("Path","Machine")
+```
+```sh
+# Linux, macOS, WSL: refresh PATH in the current shell
+export PATH="$HOME/.local/bin:$PATH"
+```
+
 **From source (needs Go 1.22+)**
 ```sh
 go install github.com/Jathin-24/install-anything/cmd/ia@latest
@@ -135,6 +168,9 @@ scripts/smoke-test.sh --real   # also really installs, upgrades and removes jq
 tests/e2e/docker-e2e.sh        # real installs on Ubuntu, Debian, Fedora, Alpine, Arch, openSUSE (Docker)
 ```
 Windows: `.\scripts\smoke-test.ps1` (add `-Real` for a real jq install). Details in `docs/TESTING.md`.
+CI also runs a real `winget` install (`scripts/smoke-test.ps1 -Real`) and a real
+Homebrew install (`scripts/smoke-test.sh --real`) on every push, plus a `gate` job
+that fails the run when a job is cancelled or skipped.
 
 ## Publish a release (enables the one-line installers and `ia upgrade --self`)
 
