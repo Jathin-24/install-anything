@@ -1,7 +1,10 @@
 # Smoke test for ia on native Windows (PowerShell).
 #   .\scripts\smoke-test.ps1          safe checks only
 #   .\scripts\smoke-test.ps1 -Real    ALSO installs/upgrades/removes 'jq' (needs winget or scoop)
-param([switch]$Real)
+param([switch]$Real, [string]$Tool = $env:IA_SMOKE_TOOL)
+# CI passes a tool that is not on the runner image, so the real test
+# proves a real install instead of a skip.
+if (-not $Tool) { $Tool = "jq" }
 $ErrorActionPreference = "Continue"
 Set-Location (Join-Path $PSScriptRoot "..")
 
@@ -38,12 +41,12 @@ Check "unknown preset exits 1"       ""             { & $bin install definitely-
 Check "dry-run shows a plan or skip" ""             { & $bin install git --dry-run }
 
 if ($Real) {
-  Write-Host "== real install/upgrade/uninstall of jq =="
-  Check "install jq"                 ""                  { & $bin install jq --yes }
-  Check "list shows jq"              "jq"                { & $bin list }
-  Check "install again is a no-op"   "already installed" { & $bin install jq --yes }
-  Check "upgrade jq"                 ""                  { & $bin upgrade jq --yes }
-  Check "uninstall jq"               ""                  { & $bin uninstall jq --yes }
+  Write-Host "== real install/upgrade/uninstall of $Tool =="
+  Check "install $Tool"              ""                  { & $bin install $Tool --yes }
+  Check "list shows $Tool"           $Tool               { & $bin list }
+  Check "install again is a no-op"   "already installed" { & $bin install $Tool --yes }
+  Check "upgrade $Tool"              ""                  { & $bin upgrade $Tool --yes }
+  Check "uninstall $Tool"            ""                  { & $bin uninstall $Tool --yes }
 }
 Remove-Item -Recurse -Force $env:IA_HOME -ErrorAction SilentlyContinue
 Write-Host "== $script:pass passed, $script:fail failed =="

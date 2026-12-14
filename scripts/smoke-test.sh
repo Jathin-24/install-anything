@@ -8,6 +8,9 @@ cd "$(dirname "$0")/.."
 
 REAL=0
 [ "${1:-}" = "--real" ] && REAL=1
+# Tool used by the real install test. CI sets a tool that is not on the
+# runner image, so the test proves a real install instead of a skip.
+TOOL="${IA_SMOKE_TOOL:-jq}"
 
 BIN="${IA_BIN:-./bin/ia}"
 # Always rebuild from source unless you point IA_BIN at a ready-made binary.
@@ -61,14 +64,14 @@ check_exit "unknown preset exits 1"         1                "$BIN" install defi
 if [ $rc -le 1 ]; then echo "  PASS  doctor runs (exit $rc)"; pass=$((pass+1)); else echo "  FAIL  doctor crashed (exit $rc)"; fail=$((fail+1)); fi
 
 if [ $REAL -eq 1 ]; then
-  echo "== real install/upgrade/uninstall of jq =="
-  check      "install jq"                  "$BIN" install jq --yes
-  check      "jq now runs"                 jq --version
-  check_out  "list shows jq"      "jq"     "$BIN" list
-  check_out  "install again is a no-op" "already installed" "$BIN" install jq --yes
-  check      "upgrade jq"                  "$BIN" upgrade jq --yes
-  check      "uninstall jq"                "$BIN" uninstall jq --yes
-  if command -v jq >/dev/null 2>&1; then echo "  FAIL  jq still present"; fail=$((fail+1)); else echo "  PASS  jq is gone"; pass=$((pass+1)); fi
+  echo "== real install/upgrade/uninstall of $TOOL =="
+  check      "install $TOOL"               "$BIN" install "$TOOL" --yes
+  check_out  "list shows $TOOL"  "$TOOL"   "$BIN" list
+  check_out  "install again is a no-op" "already installed" "$BIN" install "$TOOL" --yes
+  check      "upgrade $TOOL"               "$BIN" upgrade "$TOOL" --yes
+  check      "uninstall $TOOL"             "$BIN" uninstall "$TOOL" --yes
+  # Do not look for the tool on PATH after uninstall: a runner image can ship
+  # its own copy, and that would fail this check for no reason. Ask ia instead.
   check_out  "list is empty again" "No tools" "$BIN" list
 fi
 

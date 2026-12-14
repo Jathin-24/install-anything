@@ -59,6 +59,10 @@ jobs:
           go-version: "1.25"
       - name: Real install, upgrade and remove (winget, choco or scoop)
         shell: powershell
+        env:
+          # A tool that is NOT on the windows runner image, so this is a real
+          # install and not a skip. jq ships with the image.
+          IA_SMOKE_TOOL: neovim
         run: .\scripts\smoke-test.ps1 -Real
 
   # Real Homebrew install, upgrade and remove on a macOS runner.
@@ -72,6 +76,10 @@ jobs:
           go-version: "1.25"
       - name: Real install, upgrade and remove (Homebrew)
         shell: bash
+        env:
+          # A tool that is NOT on the macOS runner image, so this is a real
+          # install and not a skip. jq ships with the image.
+          IA_SMOKE_TOOL: neovim
         run: scripts/smoke-test.sh --real
 
   e2e-distros:

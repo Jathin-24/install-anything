@@ -32,6 +32,8 @@ func fixHint(plan *planner.Plan, err error) string {
 			return "Fix hint: Windows blocked the install. Close this terminal, open it with \"Run as administrator\", then run the same command again."
 		case strings.Contains(out, "another instance") || strings.Contains(out, "already running"):
 			return "Fix hint: another install is running. Wait for it to finish, then run the same command again."
+		case strings.Contains(out, "no installed package found") || strings.Contains(out, "no installed package"):
+			return "Fix hint: " + plan.Manager + " does not list this package as installed, so something else put it on this machine. Run `ia status` to see where it came from, then remove it with that tool. `ia status --adopt` tracks it in ia again."
 		case strings.Contains(out, "no matching package") || strings.Contains(out, "no package found") || strings.Contains(out, "package not found"):
 			return "Fix hint: the package source has no match. Run `ia doctor`, then try `ia install " + plan.Preset + " --via scoop` (or another manager from `ia info " + plan.Preset + "`)."
 		case strings.Contains(out, "e: dpkg was interrupted") || strings.Contains(out, "dpkg --configure"):
