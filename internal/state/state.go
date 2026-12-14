@@ -100,6 +100,24 @@ func (s *Store) read() (file, error) {
 	if f.Installed == nil {
 		f.Installed = map[string]Entry{}
 	}
+	// Older files (before one record per place) kept the place inside the
+	// entry and used the plain name as the key. Move those to name@place, so
+	// uninstall can find them again. A key that is already correct wins.
+	for k, e := range f.Installed {
+		if e.Env != "wsl" && e.Env != "docker" {
+			continue
+		}
+		want := e.Key()
+		if k == want {
+			continue
+		}
+		if _, taken := f.Installed[want]; taken {
+			delete(f.Installed, k)
+			continue
+		}
+		delete(f.Installed, k)
+		f.Installed[want] = e
+	}
 	return f, nil
 }
 
